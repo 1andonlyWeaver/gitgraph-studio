@@ -1,6 +1,7 @@
 import type { ComponentType } from "react"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { cn } from "@/lib/utils"
 
 interface IconButtonProps {
   icon: ComponentType<{ className?: string }>
@@ -31,7 +32,10 @@ export function IconButton({
           aria-label={label}
           onClick={onClick}
           disabled={disabled}
-          className={className}
+          // 44px finger target on phones. A `max-sm:` override (not mobile-first
+          // `sm:`) so desktop falls through untouched to the `icon-sm` size (28px)
+          // with no dependency on stylesheet ordering.
+          className={cn("max-sm:size-11", className)}
         >
           <Icon className="size-4" />
         </Button>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { ActionBar } from "@/components/ActionBar"
+import { CanvasZoomControls } from "@/components/CanvasZoomControls"
 import { AddCommitDialog } from "@/components/dialogs/AddCommitDialog"
 import { CreateBranchDialog } from "@/components/dialogs/CreateBranchDialog"
 import { DeleteConfirmDialog } from "@/components/dialogs/DeleteConfirmDialog"
@@ -11,6 +12,7 @@ import { GraphWarningsPanel } from "@/components/GraphWarningsPanel"
 import { Toolbar } from "@/components/Toolbar"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { applyTheme, getInitialTheme, type Theme } from "@/lib/theme"
+import { useIsMobile } from "@/lib/useIsMobile"
 import { analyzeGraph, WARNING_TYPES, type WarningType } from "@/model/analysis"
 import {
   branchOfCommit,
@@ -27,6 +29,13 @@ import { useGit } from "@/store/GitProvider"
 type ModalName = "createBranch" | "addCommit" | "merge" | "edit" | "rename"
 type DeleteTarget = "commit" | "branch" | null
 
+const ZOOM_MIN = 0.5
+const ZOOM_MAX = 2.5
+const ZOOM_STEP = 0.25
+/** Snap to the nearest step and clamp to the allowed range. */
+const clampZoom = (z: number) =>
+  Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z / ZOOM_STEP) * ZOOM_STEP))
+
 /** True when the active element is a text input, textarea, or contenteditable
  * region — used to let native undo/redo in text fields take priority over the
  * app-level history shortcuts. */
@@ -38,6 +47,7 @@ function isEditingText(el: Element | null): boolean {
 
 export default function App() {
   const { model, dispatch, canUndo, canRedo } = useGit()
+  const isMobile = useIsMobile()
   const [modal, setModal] = useState<ModalName | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null)
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
@@ -47,6 +57,11 @@ export default function App() {
   // commit is never removed in v1 — so CreateBranchDialog is always renderable.
   const originCommit = selected ?? findCommit(model, defaultBranchPoint(model))
   const close = () => setModal(null)
+
+  const [zoom, setZoom] = useState(1)
+  const zoomIn = () => setZoom((z) => clampZoom(z + ZOOM_STEP))
+  const zoomOut = () => setZoom((z) => clampZoom(z - ZOOM_STEP))
+  const resetZoom = () => setZoom(1)
 
   const [warningsEnabled, setWarningsEnabled] = useState(true)
   const [enabledTypes, setEnabledTypes] = useState<Set<WarningType>>(() => new Set(WARNING_TYPES))
@@ -134,12 +149,21 @@ export default function App() {
       />
 
       <div className="animate-rise relative flex-1 overflow-hidden [animation-delay:70ms]">
-        <div className="canvas-surface h-full overflow-auto p-8">
-          <GitGraphCanvas flaggedCommits={flaggedCommits} />
+        <div className="canvas-surface h-full overflow-auto p-8 max-sm:p-4">
+          <GitGraphCanvas flaggedCommits={flaggedCommits} zoom={zoom} />
         </div>
+        <CanvasZoomControls
+          zoom={zoom}
+          min={ZOOM_MIN}
+          max={ZOOM_MAX}
+          onZoomIn={zoomIn}
+          onZoomOut={zoomOut}
+          onReset={resetZoom}
+        />
         {warningsEnabled && (
           <GraphWarningsPanel
             warnings={activeWarnings}
+            defaultCollapsed={isMobile}
             onSelect={(commitId) => dispatch({ type: "SELECT_COMMIT", commitId })}
           />
         )}

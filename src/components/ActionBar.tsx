@@ -46,12 +46,16 @@ export function ActionBar({
   onMoveBranchRight,
 }: Props) {
   return (
-    <div className="animate-rise flex h-16 shrink-0 items-center gap-3 overflow-x-auto border-t bg-muted px-4 [animation-delay:140ms]">
-      <Button size="sm" onClick={onCreateBranch} className="shrink-0 gap-1.5">
+    <div className="animate-rise flex h-16 shrink-0 items-center gap-3 overflow-x-auto border-t bg-muted px-4 [animation-delay:140ms] max-sm:h-auto max-sm:min-h-16 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:overflow-x-visible max-sm:py-2.5">
+      <Button
+        size="sm"
+        onClick={onCreateBranch}
+        className="shrink-0 gap-1.5 max-sm:h-11 max-sm:w-full max-sm:justify-center max-sm:text-sm"
+      >
         <GitBranchPlus className="size-4" />
         Create Branch
       </Button>
-      <Separator orientation="vertical" className="h-6" />
+      <Separator orientation="vertical" className="h-6 max-sm:hidden" />
       {selected ? (
         <CommitInspector
           model={model}
@@ -73,7 +77,7 @@ export function ActionBar({
           onMoveBranchRight={onMoveBranchRight}
         />
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground max-sm:px-1 max-sm:text-center">
           Select a commit dot to edit it — or create a branch to grow the graph.
         </p>
       )}

@@ -183,6 +183,66 @@ describe("App", () => {
     expect(await screen.findByRole("button", { name: /add commit/i })).toBeInTheDocument()
   })
 
+  it("zooms the canvas in and resets via the zoom controls", async () => {
+    renderApp()
+    const readout = () => screen.getByRole("button", { name: /reset zoom/i })
+    expect(readout()).toHaveTextContent("100%")
+
+    await userEvent.click(screen.getByRole("button", { name: /zoom in/i }))
+    expect(readout()).toHaveTextContent("125%")
+    await userEvent.click(screen.getByRole("button", { name: /zoom in/i }))
+    expect(readout()).toHaveTextContent("150%")
+
+    await userEvent.click(readout())
+    expect(readout()).toHaveTextContent("100%")
+  })
+
+  it("clamps canvas zoom-out at the 50% minimum", async () => {
+    renderApp()
+    const zoomOut = screen.getByRole("button", { name: /zoom out/i })
+    await userEvent.click(zoomOut) // 100 → 75
+    await userEvent.click(zoomOut) // 75 → 50
+    expect(screen.getByRole("button", { name: /reset zoom/i })).toHaveTextContent("50%")
+    expect(zoomOut).toBeDisabled()
+  })
+
+  it("clamps canvas zoom-in at the 250% maximum", async () => {
+    renderApp()
+    const zoomIn = screen.getByRole("button", { name: /zoom in/i })
+    // 100 → 125 → … → 250 is six +25% steps.
+    for (let i = 0; i < 6; i++) await userEvent.click(zoomIn)
+    expect(screen.getByRole("button", { name: /reset zoom/i })).toHaveTextContent("250%")
+    expect(zoomIn).toBeDisabled()
+  })
+
+  it("starts the warnings panel collapsed on a phone-width viewport", async () => {
+    const realMatchMedia = window.matchMedia
+    window.matchMedia = ((q: string) => ({
+      matches: true,
+      media: q,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    try {
+      renderApp()
+      // Raise a warning by leaving a new branch unmerged.
+      await userEvent.click(screen.getByRole("button", { name: /create branch/i }))
+      const dialog = screen.getByRole("dialog")
+      await userEvent.type(within(dialog).getByLabelText(/branch name/i), "feature")
+      await userEvent.click(within(dialog).getByRole("button", { name: /^create$/i }))
+      await waitFor(() => expect(screen.queryByLabelText(/branch name/i)).not.toBeInTheDocument())
+      // On mobile the panel opens collapsed → the summary pill, not the expanded list.
+      expect(await screen.findByText(/1 warning/)).toBeInTheDocument()
+      expect(screen.queryByText("'feature' is never merged")).not.toBeInTheDocument()
+    } finally {
+      window.matchMedia = realMatchMedia
+    }
+  })
+
   it("hides the warnings panel when warnings are switched off", async () => {
     renderApp()
     await userEvent.click(screen.getByRole("button", { name: /create branch/i }))

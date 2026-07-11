@@ -148,6 +148,16 @@
   background-position: -1px -1px;
 }
 
+/* Touch-panning polish, phones only — gated so the desktop `.canvas-surface`
+   computed style stays byte-for-byte unchanged: momentum scrolling on iOS, and
+   keep pan gestures from bouncing the whole page at the graph's edges. */
+@media (max-width: 639px) {
+  .canvas-surface {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+}
+
 /* One orchestrated load-in: sections rise + fade with a slight stagger. */
 @keyframes rise {
   from {

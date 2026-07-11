@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { renderWithTooltip } from "@/test/utils"
 import { Toolbar } from "./Toolbar"
 
@@ -107,5 +107,69 @@ describe("Toolbar", () => {
     expect(p.onRedo).toHaveBeenCalledOnce()
     expect(p.onToggleTheme).toHaveBeenCalledOnce()
     expect(p.onNewGraph).toHaveBeenCalledOnce()
+  })
+})
+
+describe("Toolbar — mobile layout", () => {
+  const realMatchMedia = window.matchMedia
+  beforeEach(() => {
+    // Simulate a phone-width viewport so useIsMobile() reports mobile.
+    window.matchMedia = vi.fn().mockImplementation((q: string) => ({
+      matches: true,
+      media: q,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+  })
+  afterEach(() => {
+    window.matchMedia = realMatchMedia
+  })
+
+  it("keeps Undo and Redo inline", () => {
+    renderWithTooltip(<Toolbar {...props({ canUndo: true, canRedo: true })} />)
+    expect(screen.getByRole("button", { name: /^undo$/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /^redo$/i })).toBeInTheDocument()
+  })
+
+  it("moves Transpose / New graph off the bar and into a More menu", async () => {
+    const user = userEvent.setup()
+    renderWithTooltip(<Toolbar {...props()} />)
+    // Not inline anymore...
+    expect(screen.queryByRole("button", { name: /transpose to/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /new graph/i })).not.toBeInTheDocument()
+    // ...they live in the overflow menu instead.
+    await user.click(screen.getByRole("button", { name: /more actions/i }))
+    expect(screen.getByRole("menuitem", { name: /transpose to/i })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: /new graph/i })).toBeInTheDocument()
+  })
+
+  it("fires Transpose and New graph from the More menu", async () => {
+    const user = userEvent.setup()
+    const p = props()
+    renderWithTooltip(<Toolbar {...p} />)
+    await user.click(screen.getByRole("button", { name: /more actions/i }))
+    await user.click(screen.getByRole("menuitem", { name: /transpose to/i }))
+    await user.click(screen.getByRole("button", { name: /more actions/i }))
+    await user.click(screen.getByRole("menuitem", { name: /new graph/i }))
+    expect(p.onTranspose).toHaveBeenCalledOnce()
+    expect(p.onNewGraph).toHaveBeenCalledOnce()
+  })
+
+  it("fires the theme toggle from the More menu and flips its label with the theme", async () => {
+    const user = userEvent.setup()
+    const p = props({ theme: "light" })
+    const { rerender } = renderWithTooltip(<Toolbar {...p} />)
+    await user.click(screen.getByRole("button", { name: /more actions/i }))
+    // A light theme offers to switch to dark.
+    await user.click(screen.getByRole("menuitem", { name: /dark theme/i }))
+    expect(p.onToggleTheme).toHaveBeenCalledOnce()
+    // A dark theme offers to switch to light.
+    rerender(<Toolbar {...props({ theme: "dark" })} />)
+    await user.click(screen.getByRole("button", { name: /more actions/i }))
+    expect(screen.getByRole("menuitem", { name: /light theme/i })).toBeInTheDocument()
   })
 })

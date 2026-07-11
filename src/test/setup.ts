@@ -31,3 +31,21 @@ if (typeof Element !== "undefined" && !("scrollIntoView" in Element.prototype)) 
   // @ts-expect-error minimal jsdom stub
   Element.prototype.scrollIntoView = () => {}
 }
+
+// jsdom ships no matchMedia, but the responsive layout (useIsMobile) queries it.
+// Default to a desktop-sized, non-matching stub so component tests render the
+// desktop layout unless they explicitly override window.matchMedia to simulate a
+// phone. Listener methods are real enough for useIsMobile's subscribe/cleanup.
+if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
+  window.matchMedia = (queryStr: string) =>
+    ({
+      matches: false,
+      media: queryStr,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList
+}
