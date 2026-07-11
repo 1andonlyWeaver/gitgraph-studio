@@ -158,4 +158,18 @@ describe("Toolbar — mobile layout", () => {
     expect(p.onTranspose).toHaveBeenCalledOnce()
     expect(p.onNewGraph).toHaveBeenCalledOnce()
   })
+
+  it("fires the theme toggle from the More menu and flips its label with the theme", async () => {
+    const user = userEvent.setup()
+    const p = props({ theme: "light" })
+    const { rerender } = renderWithTooltip(<Toolbar {...p} />)
+    await user.click(screen.getByRole("button", { name: /more actions/i }))
+    // A light theme offers to switch to dark.
+    await user.click(screen.getByRole("menuitem", { name: /dark theme/i }))
+    expect(p.onToggleTheme).toHaveBeenCalledOnce()
+    // A dark theme offers to switch to light.
+    rerender(<Toolbar {...props({ theme: "dark" })} />)
+    await user.click(screen.getByRole("button", { name: /more actions/i }))
+    expect(screen.getByRole("menuitem", { name: /light theme/i })).toBeInTheDocument()
+  })
 })

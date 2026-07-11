@@ -30,7 +30,9 @@ export function CanvasZoomControls({ zoom, min, max, onZoomIn, onZoomOut, onRese
       <Button
         type="button"
         variant="ghost"
-        aria-label="Reset zoom"
+        // Fold the live value into the accessible name — an aria-label would
+        // otherwise mask the visible "%" text from screen readers.
+        aria-label={`Reset zoom, currently ${Math.round(zoom * 100)}%`}
         onClick={onReset}
         className="h-8 w-full rounded-none border-y text-[11px] font-medium tabular-nums"
       >

@@ -34,7 +34,7 @@ export function GraphWarningsMenu({ enabled, enabledTypes, totalCount, onToggleE
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Graph warnings" className="relative">
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Graph warnings" className="relative max-sm:size-11">
           <ShieldAlert className="size-4" />
           {enabled && totalCount > 0 && (
             <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white">

@@ -146,10 +146,16 @@
   background-image: radial-gradient(var(--dot-color) 1.2px, transparent 1.2px);
   background-size: 22px 22px;
   background-position: -1px -1px;
-  /* Touch panning: momentum on iOS, and keep pan gestures from bouncing the
-     whole page when the graph is scrolled to an edge. */
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
+}
+
+/* Touch-panning polish, phones only — gated so the desktop `.canvas-surface`
+   computed style stays byte-for-byte unchanged: momentum scrolling on iOS, and
+   keep pan gestures from bouncing the whole page at the graph's edges. */
+@media (max-width: 639px) {
+  .canvas-surface {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
 }
 
 /* One orchestrated load-in: sections rise + fade with a slight stagger. */

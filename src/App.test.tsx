@@ -206,6 +206,43 @@ describe("App", () => {
     expect(zoomOut).toBeDisabled()
   })
 
+  it("clamps canvas zoom-in at the 250% maximum", async () => {
+    renderApp()
+    const zoomIn = screen.getByRole("button", { name: /zoom in/i })
+    // 100 → 125 → … → 250 is six +25% steps.
+    for (let i = 0; i < 6; i++) await userEvent.click(zoomIn)
+    expect(screen.getByRole("button", { name: /reset zoom/i })).toHaveTextContent("250%")
+    expect(zoomIn).toBeDisabled()
+  })
+
+  it("starts the warnings panel collapsed on a phone-width viewport", async () => {
+    const realMatchMedia = window.matchMedia
+    window.matchMedia = ((q: string) => ({
+      matches: true,
+      media: q,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    try {
+      renderApp()
+      // Raise a warning by leaving a new branch unmerged.
+      await userEvent.click(screen.getByRole("button", { name: /create branch/i }))
+      const dialog = screen.getByRole("dialog")
+      await userEvent.type(within(dialog).getByLabelText(/branch name/i), "feature")
+      await userEvent.click(within(dialog).getByRole("button", { name: /^create$/i }))
+      await waitFor(() => expect(screen.queryByLabelText(/branch name/i)).not.toBeInTheDocument())
+      // On mobile the panel opens collapsed → the summary pill, not the expanded list.
+      expect(await screen.findByText(/1 warning/)).toBeInTheDocument()
+      expect(screen.queryByText("'feature' is never merged")).not.toBeInTheDocument()
+    } finally {
+      window.matchMedia = realMatchMedia
+    }
+  })
+
   it("hides the warnings panel when warnings are switched off", async () => {
     renderApp()
     await userEvent.click(screen.getByRole("button", { name: /create branch/i }))

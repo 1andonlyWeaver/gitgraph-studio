@@ -37,7 +37,9 @@ export function ToolbarOverflowMenu({
           <MoreHorizontal className="size-5" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-48" onCloseAutoFocus={(e) => e.preventDefault()}>
+      {/* No onCloseAutoFocus override: none of these items open a dialog, so let
+          Radix restore focus to the trigger when the menu closes. */}
+      <DropdownMenuContent align="end" className="min-w-48">
         <DropdownMenuItem onSelect={onTranspose}>
           {orientation === "vertical" ? <Columns2 className="size-4" /> : <Rows2 className="size-4" />}
           Transpose to {nextOrientation}
