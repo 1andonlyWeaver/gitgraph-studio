@@ -75,9 +75,9 @@ export function CommitInspector({
   const moveBranchForwardLabel = horizontal ? "Move branch down" : "Move branch right"
 
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3">
+    <div className="flex min-w-0 flex-1 items-center gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2.5">
       {/* Selected-commit identity */}
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 items-center gap-2.5 max-sm:w-full">
         <span
           className="inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium"
           style={{
@@ -98,11 +98,11 @@ export function CommitInspector({
         )}
       </div>
 
-      {/* Actions */}
-      <div className="ml-auto flex shrink-0 items-center gap-0.5">
+      {/* Actions — wrap into a finger-sized grid on phones. */}
+      <div className="ml-auto flex shrink-0 items-center gap-0.5 max-sm:ml-0 max-sm:w-full max-sm:flex-wrap max-sm:justify-start max-sm:gap-1.5">
         <IconButton icon={Plus} label="Add commit" onClick={onAddCommit} variant="outline" />
         <IconButton icon={Pencil} label="Edit commit" onClick={onEdit} />
-        <Separator orientation="vertical" className="mx-1 h-5" />
+        <Separator orientation="vertical" className="mx-1 h-5 max-sm:hidden" />
         <IconButton icon={ArrowUp} label="Move up" onClick={onMoveUp} disabled={!canMoveUp} />
         <IconButton icon={ArrowDown} label="Move down" onClick={onMoveDown} disabled={!canMoveDown} />
         <IconButton
@@ -111,10 +111,10 @@ export function CommitInspector({
           onClick={onDelete}
           className="text-destructive hover:text-destructive"
         />
-        <Separator orientation="vertical" className="mx-1 h-5" />
+        <Separator orientation="vertical" className="mx-1 h-5 max-sm:hidden" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" size="sm" className="gap-1">
+            <Button type="button" variant="outline" size="sm" className="gap-1 max-sm:h-11 max-sm:px-3">
               <GitBranch className="size-4" />
               Branch
               <ChevronDown className="size-3.5 opacity-60" />
@@ -157,7 +157,7 @@ export function CommitInspector({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Separator orientation="vertical" className="mx-1 h-5" />
+        <Separator orientation="vertical" className="mx-1 h-5 max-sm:hidden" />
         <IconButton icon={X} label="Deselect" onClick={onDeselect} />
       </div>
     </div>

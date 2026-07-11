@@ -183,6 +183,29 @@ describe("App", () => {
     expect(await screen.findByRole("button", { name: /add commit/i })).toBeInTheDocument()
   })
 
+  it("zooms the canvas in and resets via the zoom controls", async () => {
+    renderApp()
+    const readout = () => screen.getByRole("button", { name: /reset zoom/i })
+    expect(readout()).toHaveTextContent("100%")
+
+    await userEvent.click(screen.getByRole("button", { name: /zoom in/i }))
+    expect(readout()).toHaveTextContent("125%")
+    await userEvent.click(screen.getByRole("button", { name: /zoom in/i }))
+    expect(readout()).toHaveTextContent("150%")
+
+    await userEvent.click(readout())
+    expect(readout()).toHaveTextContent("100%")
+  })
+
+  it("clamps canvas zoom-out at the 50% minimum", async () => {
+    renderApp()
+    const zoomOut = screen.getByRole("button", { name: /zoom out/i })
+    await userEvent.click(zoomOut) // 100 → 75
+    await userEvent.click(zoomOut) // 75 → 50
+    expect(screen.getByRole("button", { name: /reset zoom/i })).toHaveTextContent("50%")
+    expect(zoomOut).toBeDisabled()
+  })
+
   it("hides the warnings panel when warnings are switched off", async () => {
     renderApp()
     await userEvent.click(screen.getByRole("button", { name: /create branch/i }))

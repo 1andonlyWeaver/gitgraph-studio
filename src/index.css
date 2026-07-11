@@ -146,6 +146,10 @@
   background-image: radial-gradient(var(--dot-color) 1.2px, transparent 1.2px);
   background-size: 22px 22px;
   background-position: -1px -1px;
+  /* Touch panning: momentum on iOS, and keep pan gestures from bouncing the
+     whole page when the graph is scrolled to an edge. */
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 /* One orchestrated load-in: sections rise + fade with a slight stagger. */

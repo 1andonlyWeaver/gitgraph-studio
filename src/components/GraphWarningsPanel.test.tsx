@@ -28,4 +28,16 @@ describe("GraphWarningsPanel", () => {
     expect(screen.getByText(/2 warnings/)).toBeInTheDocument()
     expect(screen.queryByText("Potential conflict")).not.toBeInTheDocument()
   })
+
+  it("starts collapsed when defaultCollapsed is set (mobile default)", () => {
+    render(<GraphWarningsPanel warnings={WARNINGS} onSelect={() => {}} defaultCollapsed />)
+    expect(screen.getByText(/2 warnings/)).toBeInTheDocument()
+    expect(screen.queryByText("Potential conflict")).not.toBeInTheDocument()
+  })
+
+  it("can be expanded from the collapsed default", () => {
+    render(<GraphWarningsPanel warnings={WARNINGS} onSelect={() => {}} defaultCollapsed />)
+    fireEvent.click(screen.getByText(/2 warnings/))
+    expect(screen.getByText("Potential conflict")).toBeInTheDocument()
+  })
 })
