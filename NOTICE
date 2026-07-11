@@ -1,0 +1,8 @@
+gitgraph-studio
+
+A derivative fork of gitgraph-creator by Samuel Monteiro
+(https://github.com/SamuelPinho/gitgraph-creator), rebuilt on a modern stack
+(Vite + React + TypeScript + Tailwind) with additional features.
+
+The original is MIT licensed, and this derivative preserves that license and
+attribution — see LICENSE (MIT (c) Samuel Monteiro).

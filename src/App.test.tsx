@@ -1,0 +1,204 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { describe, expect, it } from "vitest"
+import App from "./App"
+import { GitProvider } from "./store/GitProvider"
+
+function renderApp() {
+  return render(
+    <GitProvider>
+      <App />
+    </GitProvider>,
+  )
+}
+
+describe("App", () => {
+  it("renders the canvas and the Create Branch action", () => {
+    renderApp()
+    expect(screen.getByTestId("git-graph-canvas")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /create branch/i })).toBeInTheDocument()
+  })
+
+  it("creates a branch through the dialog", async () => {
+    renderApp()
+    await userEvent.click(screen.getByRole("button", { name: /create branch/i }))
+    const dialog = screen.getByRole("dialog")
+    await userEvent.type(within(dialog).getByLabelText(/branch name/i), "feature")
+    await userEvent.click(within(dialog).getByRole("button", { name: /^create$/i }))
+    // Dialog closes on success (behavioral check: the branch-name field is gone —
+    // Radix Presence can linger under jsdom pending an animationend that never fires).
+    await waitFor(() => expect(screen.queryByLabelText(/branch name/i)).not.toBeInTheDocument())
+    // The new commit dot exists in the canvas (2 commits now). waitFor lets React
+    // flush the create-branch state update and re-render into the canvas.
+    const canvas = screen.getByTestId("git-graph-canvas")
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+  })
+
+  it("selects a commit by clicking its dot, then can deselect", async () => {
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+    await waitFor(() => expect(canvas.querySelector("circle")).not.toBeNull())
+    const dot = canvas.querySelector("circle") as SVGCircleElement
+    dot.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    expect(await screen.findByRole("button", { name: /add commit/i })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /deselect/i }))
+    expect(
+      screen.getByText(/select a commit dot to edit it/i),
+    ).toBeInTheDocument()
+  })
+
+  it("transposes orientation via the toolbar without breaking the graph", async () => {
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+
+    // Initial model orientation is "vertical" (seed default), so the toolbar
+    // offers to transpose it to horizontal.
+    expect(
+      screen.getByRole("button", { name: /transpose to horizontal/i }),
+    ).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: /transpose/i }))
+
+    expect(
+      screen.getByRole("button", { name: /transpose to vertical/i }),
+    ).toBeInTheDocument()
+    // Graph re-renders cleanly under the new orientation (still one dot, one svg).
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+    expect(canvas.querySelectorAll("svg").length).toBe(1)
+  })
+
+  it("undo/redo via the toolbar walks history back and forward", async () => {
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+
+    await userEvent.click(screen.getByRole("button", { name: /create branch/i }))
+    const dialog = screen.getByRole("dialog")
+    await userEvent.type(within(dialog).getByLabelText(/branch name/i), "feature")
+    await userEvent.click(within(dialog).getByRole("button", { name: /^create$/i }))
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+
+    expect(screen.getByRole("button", { name: /undo/i })).toBeEnabled()
+    await userEvent.click(screen.getByRole("button", { name: /undo/i }))
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+
+    expect(screen.getByRole("button", { name: /redo/i })).toBeEnabled()
+    await userEvent.click(screen.getByRole("button", { name: /redo/i }))
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+  })
+
+  it("renames a branch through the inspector dialog and shows the new label in the canvas", async () => {
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+    await waitFor(() => expect(canvas.querySelector("circle")).not.toBeNull())
+
+    const dot = canvas.querySelector("circle") as SVGCircleElement
+    dot.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    expect(await screen.findByRole("button", { name: /add commit/i })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: /^branch$/i }))
+    await userEvent.click(screen.getByRole("menuitem", { name: /rename branch/i }))
+    const dialog = screen.getByRole("dialog")
+    const nameInput = within(dialog).getByLabelText(/branch name/i)
+    await userEvent.clear(nameInput)
+    await userEvent.type(nameInput, "trunk")
+    await userEvent.click(within(dialog).getByRole("button", { name: /^rename$/i }))
+
+    await waitFor(() => expect(screen.queryByLabelText(/branch name/i)).not.toBeInTheDocument())
+    await waitFor(() => expect(canvas.textContent).toContain("trunk"))
+  })
+
+  it("deletes a selected commit via the confirm dialog, dropping the dot count", async () => {
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+
+    // Create a branch so there is a non-root commit to delete without collapsing
+    // the whole graph to empty.
+    await userEvent.click(screen.getByRole("button", { name: /create branch/i }))
+    const dialog = screen.getByRole("dialog")
+    await userEvent.type(within(dialog).getByLabelText(/branch name/i), "feature")
+    await userEvent.click(within(dialog).getByRole("button", { name: /^create$/i }))
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+
+    const dots = canvas.querySelectorAll("circle")
+    const newDot = dots[dots.length - 1] as SVGCircleElement
+    newDot.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    expect(await screen.findByRole("button", { name: /add commit/i })).toBeInTheDocument()
+
+    // The inspector's own "Delete commit" button is unambiguous here (dialog not yet open).
+    await userEvent.click(screen.getByRole("button", { name: /delete commit/i }))
+    expect(await screen.findByText(/delete this commit\?/i)).toBeInTheDocument()
+
+    // Once the confirm dialog is open, confirm within it to disambiguate from the
+    // inspector's own "Delete commit" button still in the DOM behind it.
+    const confirmDialog = screen.getByRole("dialog")
+    await userEvent.click(within(confirmDialog).getByRole("button", { name: /^delete$/i }))
+
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+  })
+
+  it("moves a branch's lane left via the inspector without breaking the graph", async () => {
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+
+    // Create a second branch so there is a neighbor lane to move into.
+    await userEvent.click(screen.getByRole("button", { name: /create branch/i }))
+    const dialog = screen.getByRole("dialog")
+    await userEvent.type(within(dialog).getByLabelText(/branch name/i), "feature")
+    await userEvent.click(within(dialog).getByRole("button", { name: /^create$/i }))
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+
+    // Select the commit on the non-leftmost branch ("feature").
+    const dots = canvas.querySelectorAll("circle")
+    const featureDot = dots[dots.length - 1] as SVGCircleElement
+    featureDot.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    expect(await screen.findByRole("button", { name: /add commit/i })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: /^branch$/i }))
+    await userEvent.click(screen.getByRole("menuitem", { name: /move branch left/i }))
+
+    // Graph re-renders cleanly and the branch label is still present.
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+    expect(canvas.textContent).toContain("feature")
+  })
+
+  it("surfaces a graph warning and selects its commit when its row is clicked", async () => {
+    renderApp()
+    // Create a branch and leave it unmerged → an "unmerged-branch" warning appears.
+    await userEvent.click(screen.getByRole("button", { name: /create branch/i }))
+    const dialog = screen.getByRole("dialog")
+    await userEvent.type(within(dialog).getByLabelText(/branch name/i), "feature")
+    await userEvent.click(within(dialog).getByRole("button", { name: /^create$/i }))
+    await waitFor(() => expect(screen.queryByLabelText(/branch name/i)).not.toBeInTheDocument())
+
+    // The panel lists the unmerged-branch warning.
+    const warning = await screen.findByText("'feature' is never merged")
+    expect(warning).toBeInTheDocument()
+
+    // Clicking the warning row selects its commit → the commit inspector appears.
+    await userEvent.click(warning)
+    expect(await screen.findByRole("button", { name: /add commit/i })).toBeInTheDocument()
+  })
+
+  it("hides the warnings panel when warnings are switched off", async () => {
+    renderApp()
+    await userEvent.click(screen.getByRole("button", { name: /create branch/i }))
+    const dialog = screen.getByRole("dialog")
+    await userEvent.type(within(dialog).getByLabelText(/branch name/i), "feature")
+    await userEvent.click(within(dialog).getByRole("button", { name: /^create$/i }))
+    await waitFor(() => expect(screen.queryByLabelText(/branch name/i)).not.toBeInTheDocument())
+    expect(await screen.findByText("'feature' is never merged")).toBeInTheDocument()
+
+    // Turn the whole warnings layer off via the toolbar menu.
+    const trigger = screen.getByRole("button", { name: /graph warnings/i })
+    fireEvent.pointerDown(trigger, { button: 0, isPrimary: true })
+    fireEvent.pointerUp(trigger, { button: 0, isPrimary: true })
+    fireEvent.click(trigger)
+    await userEvent.click(await screen.findByText("Show graph warnings"))
+
+    await waitFor(() => expect(screen.queryByText("'feature' is never merged")).not.toBeInTheDocument())
+  })
+})
