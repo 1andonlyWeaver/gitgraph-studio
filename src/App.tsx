@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { ActionBar } from "@/components/ActionBar"
 import { CanvasZoomControls } from "@/components/CanvasZoomControls"
 import { AddCommitDialog } from "@/components/dialogs/AddCommitDialog"
+import { BranchColorDialog } from "@/components/dialogs/BranchColorDialog"
 import { CreateBranchDialog } from "@/components/dialogs/CreateBranchDialog"
 import { DeleteConfirmDialog } from "@/components/dialogs/DeleteConfirmDialog"
 import { EditCommitDialog } from "@/components/dialogs/EditCommitDialog"
@@ -11,8 +12,10 @@ import { GraphWarningsMenu } from "@/components/GraphWarningsMenu"
 import { GraphWarningsPanel } from "@/components/GraphWarningsPanel"
 import { Toast, type ToastState, type ToastVariant } from "@/components/Toast"
 import { Toolbar } from "@/components/Toolbar"
+import { ViewMenu } from "@/components/ViewMenu"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { downloadBlob, downloadGraphJson, graphBaseName, openGraphInNewTab, readGraphFile } from "@/lib/graphFile"
+import { computeBranchColors } from "@/lib/palette"
 import { encodeGraphToHash } from "@/lib/shareUrl"
 import { applyTheme, getInitialTheme, type Theme } from "@/lib/theme"
 import { useIsMobile } from "@/lib/useIsMobile"
@@ -25,12 +28,13 @@ import {
   mergeTargets,
   selectedCommit,
 } from "@/model/helpers"
+import { applyBranchVisibility } from "@/model/filter"
 import { canMove, deleteBranch, deleteCommit } from "@/model/operations"
 import { GitGraphCanvas } from "@/render/GitGraphCanvas"
 import { exportPngBlob, exportSvgString } from "@/render/exportImage"
 import { useGit } from "@/store/GitProvider"
 
-type ModalName = "createBranch" | "addCommit" | "merge" | "edit" | "rename"
+type ModalName = "createBranch" | "addCommit" | "merge" | "edit" | "rename" | "color"
 type DeleteTarget = "commit" | "branch" | null
 
 const ZOOM_MIN = 0.5
@@ -61,6 +65,36 @@ export default function App() {
   // commit is never removed in v1 — so CreateBranchDialog is always renderable.
   const originCommit = selected ?? findCommit(model, defaultBranchPoint(model))
   const close = () => setModal(null)
+
+  const [showNotes, setShowNotes] = useState(true)
+  const [showTags, setShowTags] = useState(true)
+  const [hiddenBranches, setHiddenBranches] = useState<Set<string>>(() => new Set())
+  const toggleBranch = (name: string, visible: boolean) =>
+    setHiddenBranches((prev) => {
+      const next = new Set(prev)
+      if (visible) next.delete(name)
+      else next.add(name)
+      return next
+    })
+
+  // Final colors (overrides applied) computed from the FULL branch set, so filtering
+  // never recolors survivors. `autoColors` strips overrides to feed the dialog's
+  // "auto" baseline. `visibleModel` is the view-only filtered graph.
+  const branchColors = useMemo(() => computeBranchColors(model.branches), [model.branches])
+  const autoColors = useMemo(
+    () =>
+      computeBranchColors(
+        model.branches.map((b) =>
+          b.color === undefined ? b : { name: b.name, from: b.from, fromCommit: b.fromCommit },
+        ),
+      ),
+    [model.branches],
+  )
+  const visibleModel = useMemo(
+    () => applyBranchVisibility(model, hiddenBranches),
+    [model, hiddenBranches],
+  )
+  const view = { branchColors, showNotes, showTags }
 
   const [toast, setToast] = useState<ToastState | null>(null)
   const showToast = (message: string, variant: ToastVariant = "success") => setToast({ message, variant })
@@ -93,14 +127,17 @@ export default function App() {
   const onDownloadJson = () => downloadGraphJson(model)
   const onDownloadSvg = () => {
     try {
-      downloadBlob(new Blob([exportSvgString(model)], { type: "image/svg+xml" }), `${graphBaseName(model)}.svg`)
+      downloadBlob(
+        new Blob([exportSvgString(visibleModel, view)], { type: "image/svg+xml" }),
+        `${graphBaseName(model)}.svg`,
+      )
     } catch {
       showToast("SVG export failed.", "error")
     }
   }
   const onDownloadPng = async () => {
     try {
-      downloadBlob(await exportPngBlob(model), `${graphBaseName(model)}.png`)
+      downloadBlob(await exportPngBlob(visibleModel, view), `${graphBaseName(model)}.png`)
     } catch {
       showToast("PNG export failed.", "error")
     }
@@ -199,11 +236,30 @@ export default function App() {
             onToggleType={toggleType}
           />
         }
+        viewControl={
+          <ViewMenu
+            showNotes={showNotes}
+            showTags={showTags}
+            branches={model.branches}
+            hiddenBranches={hiddenBranches}
+            branchColors={branchColors}
+            onToggleNotes={setShowNotes}
+            onToggleTags={setShowTags}
+            onToggleBranch={toggleBranch}
+          />
+        }
       />
 
       <div className="animate-rise relative flex-1 overflow-hidden [animation-delay:70ms]">
         <div className="canvas-surface h-full overflow-auto p-8 max-sm:p-4">
-          <GitGraphCanvas flaggedCommits={flaggedCommits} zoom={zoom} />
+          <GitGraphCanvas
+            model={visibleModel}
+            branchColors={branchColors}
+            showNotes={showNotes}
+            showTags={showTags}
+            flaggedCommits={flaggedCommits}
+            zoom={zoom}
+          />
         </div>
         <CanvasZoomControls
           zoom={zoom}
@@ -237,6 +293,7 @@ export default function App() {
         onMoveDown={() => dispatch({ type: "MOVE_COMMIT", direction: "down" })}
         onDelete={() => setDeleteTarget("commit")}
         onRenameBranch={() => setModal("rename")}
+        onChangeColor={() => setModal("color")}
         onDeleteBranch={() => setDeleteTarget("branch")}
         onDeselect={() => dispatch({ type: "DESELECT_COMMIT" })}
         onMoveBranchLeft={() => dispatch({ type: "MOVE_BRANCH", direction: "left" })}
@@ -295,6 +352,17 @@ export default function App() {
           initialTag={selected.tag ?? ""}
           initialBody={selected.body ?? ""}
           onEdit={(message, tag, body) => dispatch({ type: "EDIT_COMMIT", message, tag, body })}
+        />
+      )}
+
+      {selected && (
+        <BranchColorDialog
+          open={modal === "color"}
+          onOpenChange={(o) => (o ? setModal("color") : close())}
+          branchName={selected.branch}
+          currentColor={model.branches.find((b) => b.name === selected.branch)?.color}
+          defaultColor={autoColors.get(selected.branch) ?? "#718096"}
+          onApply={(color) => dispatch({ type: "SET_BRANCH_COLOR", name: selected.branch, color })}
         />
       )}
 
