@@ -2,9 +2,26 @@ import type { GraphModel } from "@/model/types"
 import { ROBOTO_MONO_FONT_FACE_CSS } from "./fontFace"
 import { renderModel, type SurfaceColors } from "./renderModel"
 
-/** Resolve a CSS custom property to a concrete rgb/rgba string via a probe element,
- *  capturing the current theme (light/dark) and preserving alpha. `getComputedStyle`
- *  on the property name itself returns the raw oklch(), so we read a real `color`. */
+/** Paint a CSS color onto a 1px canvas and read the pixel back as an sRGB
+ *  rgb()/rgba() string. A cross-engine way to normalize any valid color — modern
+ *  engines keep the theme's colors in oklch() through getComputedStyle, and an
+ *  oklch() fill would render in current browsers but not in older SVG viewers, so
+ *  exports carry portable rgb/rgba instead. Alpha is preserved. */
+function toSrgb(cssColor: string): string {
+  const canvas = document.createElement("canvas")
+  canvas.width = canvas.height = 1
+  const ctx = canvas.getContext("2d")
+  if (!ctx) return cssColor
+  ctx.clearRect(0, 0, 1, 1)
+  ctx.fillStyle = cssColor
+  ctx.fillRect(0, 0, 1, 1)
+  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+  return a === 255 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${+(a / 255).toFixed(3)})`
+}
+
+/** Resolve a CSS custom property to a concrete, portable sRGB rgb()/rgba() string,
+ *  capturing the current theme (light/dark) and preserving alpha. A probe element
+ *  resolves the var to the theme's computed color; `toSrgb` then normalizes it. */
 function resolveVar(token: string): string {
   const probe = document.createElement("span")
   probe.style.color = `var(${token})`
@@ -13,7 +30,7 @@ function resolveVar(token: string): string {
   document.documentElement.appendChild(probe)
   const value = getComputedStyle(probe).color
   probe.remove()
-  return value
+  return toSrgb(value)
 }
 
 export function resolveSurfaceColors(): { colors: SurfaceColors; background: string } {
