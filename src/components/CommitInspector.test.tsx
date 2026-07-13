@@ -27,6 +27,7 @@ function handlers(overrides = {}) {
     onMoveDown: vi.fn(),
     onDelete: vi.fn(),
     onRenameBranch: vi.fn(),
+    onChangeColor: vi.fn(),
     onDeleteBranch: vi.fn(),
     onDeselect: vi.fn(),
     onMoveBranchLeft: vi.fn(),
@@ -101,6 +102,15 @@ describe("CommitInspector", () => {
     const user = userEvent.setup()
     renderWithTooltip(<CommitInspector model={singleBranch} commit={commit} {...handlers()} />)
     expect(await openBranchMenuItem(user, /rename branch/i)).toBeInTheDocument()
+  })
+
+  it("fires onChangeColor from the Branch menu", async () => {
+    const user = userEvent.setup()
+    const h = handlers()
+    renderWithTooltip(<CommitInspector model={singleBranch} commit={commit} {...h} />)
+    await user.click(screen.getByRole("button", { name: /^branch$/i }))
+    await user.click(screen.getByRole("menuitem", { name: /change color/i }))
+    expect(h.onChangeColor).toHaveBeenCalledOnce()
   })
 
   it("fires all handlers", async () => {
