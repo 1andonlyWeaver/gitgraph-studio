@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { createInitialModel } from "@/model/operations"
-import { gitReducer } from "./reducer"
+import { createInitialHistory, gitReducer, historyReducer } from "./reducer"
 
 describe("gitReducer", () => {
   it("CREATE_BRANCH adds a branch + commit", () => {
@@ -132,5 +132,21 @@ describe("gitReducer", () => {
   it("MOVE_BRANCH is a no-op with no selection", () => {
     const model = createInitialModel()
     expect(gitReducer(model, { type: "MOVE_BRANCH", direction: "left" })).toBe(model)
+  })
+})
+
+describe("historyReducer — SET_BRANCH_COLOR", () => {
+  it("sets a branch color and records an undoable history entry", () => {
+    const initial = createInitialHistory()
+    const set = historyReducer(initial, { type: "SET_BRANCH_COLOR", name: "main", color: "#ff0000" })
+    expect(set.present.branches.find((b) => b.name === "main")?.color).toBe("#ff0000")
+    expect(set.past.length).toBe(1)
+  })
+
+  it("clears a branch color when color is undefined", () => {
+    const initial = createInitialHistory()
+    const set = historyReducer(initial, { type: "SET_BRANCH_COLOR", name: "main", color: "#ff0000" })
+    const cleared = historyReducer(set, { type: "SET_BRANCH_COLOR", name: "main", color: undefined })
+    expect(cleared.present.branches.find((b) => b.name === "main")).not.toHaveProperty("color")
   })
 })
