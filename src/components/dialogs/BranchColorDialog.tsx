@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { parseColor } from "@/lib/color"
+import { isValidColor, parseColor } from "@/lib/color"
 
 interface Props {
   open: boolean
@@ -86,6 +86,7 @@ export function BranchColorDialog({
               <Input
                 id="branchColorValue"
                 value={value}
+                aria-invalid={value.trim() !== "" && !isValidColor(value)}
                 onChange={(e) => {
                   setValue(e.target.value)
                   setError(null)

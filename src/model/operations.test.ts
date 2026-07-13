@@ -601,6 +601,15 @@ describe("setBranchColor", () => {
     expect(setBranchColor(model, { name: "nope", color: "#fff" })).toBe(model)
   })
 
+  it("normalizes a non-canonical color to #rrggbb", () => {
+    const next = setBranchColor(model, { name: "feature", color: "rgb(255, 0, 0)" })
+    expect(next.branches.find((b) => b.name === "feature")?.color).toBe("#ff0000")
+  })
+
+  it("ignores an invalid color (no-op)", () => {
+    expect(setBranchColor(model, { name: "feature", color: "banana" })).toBe(model)
+  })
+
   it("is a no-op (same reference) when the color is unchanged", () => {
     const withColor = setBranchColor(model, { name: "feature", color: "#ff0000" })
     expect(setBranchColor(withColor, { name: "feature", color: "#ff0000" })).toBe(withColor)

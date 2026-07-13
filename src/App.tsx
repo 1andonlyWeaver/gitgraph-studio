@@ -69,13 +69,20 @@ export default function App() {
   const [showNotes, setShowNotes] = useState(true)
   const [showTags, setShowTags] = useState(true)
   const [hiddenBranches, setHiddenBranches] = useState<Set<string>>(() => new Set())
-  const toggleBranch = (name: string, visible: boolean) =>
-    setHiddenBranches((prev) => {
-      const next = new Set(prev)
-      if (visible) next.delete(name)
-      else next.add(name)
-      return next
-    })
+  const toggleBranch = (name: string, visible: boolean) => {
+    const next = new Set(hiddenBranches)
+    if (visible) next.delete(name)
+    else next.add(name)
+    setHiddenBranches(next)
+    // If hiding this branch removes the selected commit from view (directly or via
+    // cascade), drop the selection so the action bar can't act on an invisible commit.
+    if (
+      model.selectedCommitId &&
+      !applyBranchVisibility(model, next).commits.some((c) => c.id === model.selectedCommitId)
+    ) {
+      dispatch({ type: "DESELECT_COMMIT" })
+    }
+  }
 
   // Final colors (overrides applied) computed from the FULL branch set, so filtering
   // never recolors survivors. `autoColors` strips overrides to feed the dialog's

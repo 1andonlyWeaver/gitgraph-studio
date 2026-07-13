@@ -1,3 +1,4 @@
+import { parseColor } from "@/lib/color"
 import { branchExists, branchOfCommit, findCommit } from "./helpers"
 import { nextCommitId } from "./ids"
 import { validateCreateBranch } from "./validation"
@@ -215,17 +216,23 @@ export function setBranchColor(
 ): GraphModel {
   const branch = model.branches.find((b) => b.name === name)
   if (!branch) return model
-  if (branch.color === color) return model
+  // Normalize to the canonical `#rrggbb`; `undefined` clears the override. An
+  // unparseable color is ignored (no-op) so the stored value is always canonical,
+  // regardless of caller — the model layer owns this invariant, not just the dialog.
+  const parsed = color === undefined ? undefined : parseColor(color)
+  if (color !== undefined && parsed === null) return model
+  const next: string | undefined = parsed ?? undefined
+  if (branch.color === next) return model
   return {
     ...model,
     branches: model.branches.map((b) => {
       if (b.name !== name) return b
-      if (color === undefined) {
-        const next = { ...b }
-        delete next.color
-        return next
+      if (next === undefined) {
+        const copy = { ...b }
+        delete copy.color
+        return copy
       }
-      return { ...b, color }
+      return { ...b, color: next }
     }),
   }
 }
