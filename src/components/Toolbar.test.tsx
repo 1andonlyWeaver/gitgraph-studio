@@ -17,6 +17,11 @@ function props(overrides: Partial<React.ComponentProps<typeof Toolbar>> = {}) {
     onRedo: vi.fn(),
     onNewGraph: vi.fn(),
     onToggleTheme: vi.fn(),
+    onCopyShareLink: vi.fn(),
+    onImportFile: vi.fn(),
+    onDownloadJson: vi.fn(),
+    onDownloadPng: vi.fn(),
+    onDownloadSvg: vi.fn(),
     ...overrides,
   }
 }
@@ -171,5 +176,16 @@ describe("Toolbar — mobile layout", () => {
     rerender(<Toolbar {...props({ theme: "dark" })} />)
     await user.click(screen.getByRole("button", { name: /more actions/i }))
     expect(screen.getByRole("menuitem", { name: /light theme/i })).toBeInTheDocument()
+  })
+})
+
+describe("Toolbar share menu (desktop)", () => {
+  it("exposes a Share / export trigger that fires Download JSON", async () => {
+    const user = userEvent.setup()
+    const p = props()
+    renderWithTooltip(<Toolbar {...p} />)
+    await user.click(screen.getByRole("button", { name: /share \/ export/i }))
+    await user.click(await screen.findByText("Download JSON"))
+    expect(p.onDownloadJson).toHaveBeenCalledOnce()
   })
 })

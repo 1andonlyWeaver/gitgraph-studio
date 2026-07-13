@@ -9,8 +9,11 @@ import { MergeBranchDialog } from "@/components/dialogs/MergeBranchDialog"
 import { RenameBranchDialog } from "@/components/dialogs/RenameBranchDialog"
 import { GraphWarningsMenu } from "@/components/GraphWarningsMenu"
 import { GraphWarningsPanel } from "@/components/GraphWarningsPanel"
+import { Toast, type ToastState, type ToastVariant } from "@/components/Toast"
 import { Toolbar } from "@/components/Toolbar"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { downloadBlob, downloadGraphJson, graphBaseName, openGraphInNewTab, readGraphFile } from "@/lib/graphFile"
+import { encodeGraphToHash } from "@/lib/shareUrl"
 import { applyTheme, getInitialTheme, type Theme } from "@/lib/theme"
 import { useIsMobile } from "@/lib/useIsMobile"
 import { analyzeGraph, WARNING_TYPES, type WarningType } from "@/model/analysis"
@@ -24,6 +27,7 @@ import {
 } from "@/model/helpers"
 import { canMove, deleteBranch, deleteCommit } from "@/model/operations"
 import { GitGraphCanvas } from "@/render/GitGraphCanvas"
+import { exportPngBlob, exportSvgString } from "@/render/exportImage"
 import { useGit } from "@/store/GitProvider"
 
 type ModalName = "createBranch" | "addCommit" | "merge" | "edit" | "rename"
@@ -57,6 +61,41 @@ export default function App() {
   // commit is never removed in v1 — so CreateBranchDialog is always renderable.
   const originCommit = selected ?? findCommit(model, defaultBranchPoint(model))
   const close = () => setModal(null)
+
+  const [toast, setToast] = useState<ToastState | null>(null)
+  const showToast = (message: string, variant: ToastVariant = "success") => setToast({ message, variant })
+
+  const onCopyShareLink = async () => {
+    const { url, tooLarge } = encodeGraphToHash(model)
+    if (tooLarge) {
+      showToast("Graph is too large for a link — use Download JSON to share it.", "error")
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      showToast("Share link copied to clipboard")
+    } catch {
+      showToast("Couldn't copy — clipboard unavailable in this context.", "error")
+    }
+  }
+  const onImportFile = async (file: File) => {
+    try {
+      openGraphInNewTab(await readGraphFile(file))
+    } catch {
+      showToast("That file isn't a valid gitgraph-studio graph.", "error")
+    }
+  }
+  const onDownloadJson = () => downloadGraphJson(model)
+  const onDownloadSvg = () => {
+    downloadBlob(new Blob([exportSvgString(model)], { type: "image/svg+xml" }), `${graphBaseName(model)}.svg`)
+  }
+  const onDownloadPng = async () => {
+    try {
+      downloadBlob(await exportPngBlob(model), `${graphBaseName(model)}.png`)
+    } catch {
+      showToast("PNG export failed.", "error")
+    }
+  }
 
   const [zoom, setZoom] = useState(1)
   const zoomIn = () => setZoom((z) => clampZoom(z + ZOOM_STEP))
@@ -137,6 +176,11 @@ export default function App() {
         onRedo={() => dispatch({ type: "REDO" })}
         onNewGraph={() => dispatch({ type: "NEW_GRAPH" })}
         onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+        onCopyShareLink={onCopyShareLink}
+        onImportFile={onImportFile}
+        onDownloadJson={onDownloadJson}
+        onDownloadPng={onDownloadPng}
+        onDownloadSvg={onDownloadSvg}
         warningsControl={
           <GraphWarningsMenu
             enabled={warningsEnabled}
@@ -255,6 +299,8 @@ export default function App() {
           setDeleteTarget(null)
         }}
       />
+
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
     </TooltipProvider>
   )

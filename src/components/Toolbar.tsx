@@ -1,13 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Columns2, FilePlus2, GitBranch, Moon, Redo2, Rows2, Sun, Undo2 } from "lucide-react"
 import { IconButton } from "@/components/IconButton"
+import { ShareMenu, type ShareHandlers } from "@/components/ShareMenu"
 import { ToolbarOverflowMenu } from "@/components/ToolbarOverflowMenu"
 import { Separator } from "@/components/ui/separator"
 import type { Theme } from "@/lib/theme"
 import { useIsMobile } from "@/lib/useIsMobile"
 import type { Orientation } from "@/model/types"
 
-interface Props {
+interface Props extends ShareHandlers {
   title: string | undefined
   orientation: Orientation
   canUndo: boolean
@@ -35,6 +36,11 @@ export function Toolbar({
   onNewGraph,
   onToggleTheme,
   warningsControl,
+  onCopyShareLink,
+  onImportFile,
+  onDownloadJson,
+  onDownloadPng,
+  onDownloadSvg,
 }: Props) {
   const [titleValue, setTitleValue] = useState(title ?? "")
   const isMobile = useIsMobile()
@@ -45,6 +51,13 @@ export function Toolbar({
   }, [title])
 
   const nextOrientation = orientation === "vertical" ? "horizontal" : "vertical"
+  const shareHandlers: ShareHandlers = {
+    onCopyShareLink,
+    onImportFile,
+    onDownloadJson,
+    onDownloadPng,
+    onDownloadSvg,
+  }
 
   return (
     <header className="animate-rise flex h-12 shrink-0 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur">
@@ -86,6 +99,7 @@ export function Toolbar({
             onTranspose={onTranspose}
             onToggleTheme={onToggleTheme}
             onNewGraph={onNewGraph}
+            {...shareHandlers}
           />
         </div>
       ) : (
@@ -101,6 +115,7 @@ export function Toolbar({
           <IconButton icon={theme === "dark" ? Sun : Moon} label="Toggle theme" onClick={onToggleTheme} />
           {warningsControl}
           <Separator orientation="vertical" className="mx-1 h-5" />
+          <ShareMenu {...shareHandlers} />
           <IconButton icon={FilePlus2} label="New graph" onClick={onNewGraph} />
         </div>
       )}
