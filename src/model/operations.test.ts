@@ -14,6 +14,7 @@ import {
   moveCommit,
   newGraph,
   renameBranch,
+  setBranchColor,
   setTitle,
   toggleOrientation,
 } from "./operations"
@@ -575,5 +576,33 @@ describe("moveBranch", () => {
     const snapshot = JSON.parse(JSON.stringify(before))
     moveBranch(before, { name: "hotfix", direction: "left" })
     expect(before).toEqual(snapshot)
+  })
+})
+
+describe("setBranchColor", () => {
+  const model = createBranch(createInitialModel(), {
+    branchName: "feature",
+    fromCommitId: "c1",
+    firstCommitMessage: "x",
+  })
+
+  it("sets a branch color override", () => {
+    const next = setBranchColor(model, { name: "feature", color: "#ff0000" })
+    expect(next.branches.find((b) => b.name === "feature")?.color).toBe("#ff0000")
+  })
+
+  it("clears the override when color is undefined (removes the key)", () => {
+    const withColor = setBranchColor(model, { name: "feature", color: "#ff0000" })
+    const cleared = setBranchColor(withColor, { name: "feature", color: undefined })
+    expect(cleared.branches.find((b) => b.name === "feature")).not.toHaveProperty("color")
+  })
+
+  it("is a no-op (same reference) for a missing branch", () => {
+    expect(setBranchColor(model, { name: "nope", color: "#fff" })).toBe(model)
+  })
+
+  it("is a no-op (same reference) when the color is unchanged", () => {
+    const withColor = setBranchColor(model, { name: "feature", color: "#ff0000" })
+    expect(setBranchColor(withColor, { name: "feature", color: "#ff0000" })).toBe(withColor)
   })
 })

@@ -137,7 +137,7 @@ export function canMove(model: GraphModel, id: string, direction: "up" | "down")
 }
 
 /** Remove `kept` down to a causally valid set, prune empty branches, fix selection. */
-function pruneToValid(model: GraphModel, kept: CommitNode[]): GraphModel {
+export function pruneToValid(model: GraphModel, kept: CommitNode[]): GraphModel {
   for (;;) {
     const seenBranches = new Set<string>()
     const seenCommitIds = new Set<string>()
@@ -205,6 +205,27 @@ export function renameBranch(
       return c.kind === "merge"
         ? { ...c, branch, mergeFrom: c.mergeFrom === oldName ? trimmed : c.mergeFrom }
         : { ...c, branch }
+    }),
+  }
+}
+
+export function setBranchColor(
+  model: GraphModel,
+  { name, color }: { name: string; color?: string },
+): GraphModel {
+  const branch = model.branches.find((b) => b.name === name)
+  if (!branch) return model
+  if (branch.color === color) return model
+  return {
+    ...model,
+    branches: model.branches.map((b) => {
+      if (b.name !== name) return b
+      if (color === undefined) {
+        const next = { ...b }
+        delete next.color
+        return next
+      }
+      return { ...b, color }
     }),
   }
 }
