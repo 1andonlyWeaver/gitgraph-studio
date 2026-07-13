@@ -1,3 +1,4 @@
+import { parseColor } from "@/lib/color"
 import { isValidOrder } from "./operations"
 import type { BranchNode, CommitNode, GraphModel } from "./types"
 
@@ -17,6 +18,7 @@ function serializeBranch(b: BranchNode): BranchNode {
   const out: BranchNode = { name: b.name }
   if (b.from !== undefined) out.from = b.from
   if (b.fromCommit !== undefined) out.fromCommit = b.fromCommit
+  if (b.color !== undefined) out.color = b.color
   return out
 }
 
@@ -75,6 +77,11 @@ function parseBranches(raw: unknown[]): { branches: BranchNode[]; names: Set<str
     const node: BranchNode = { name: b.name }
     if (b.from !== undefined) node.from = b.from
     if (b.fromCommit !== undefined) node.fromCommit = b.fromCommit
+    if (b.color !== undefined) {
+      const parsed = typeof b.color === "string" ? parseColor(b.color) : null
+      if (parsed === null) fail(`branch ${b.name} has an invalid color`)
+      node.color = parsed
+    }
     return node
   })
   if (!branches.some((b) => b.from === undefined)) fail("graph has no root branch")
