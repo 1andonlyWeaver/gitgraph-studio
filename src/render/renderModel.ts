@@ -25,6 +25,30 @@ function svgEl(tag: string, attrs: Record<string, string | number> = {}): SVGEle
 
 const textW = (s: string) => s.length * CHAR_W
 
+export interface SurfaceColors {
+  card: string
+  muted: string
+  mutedForeground: string
+  border: string
+  foreground: string
+}
+
+export interface RenderOptions {
+  colors?: SurfaceColors
+  background?: string
+  interactive?: boolean
+  fontFaceCss?: string
+}
+
+/** Live-canvas colors: CSS variables the browser resolves at paint (keeps theme instant). */
+export const CSS_VAR_COLORS: SurfaceColors = {
+  card: "var(--card)",
+  muted: "var(--muted)",
+  mutedForeground: "var(--muted-foreground)",
+  border: "var(--border)",
+  foreground: "var(--foreground)",
+}
+
 /**
  * Bespoke "swimlane" renderer: each branch is a lane, each commit a row. A branch
  * diverges from its parent's lane at the row just above its first commit — so a
@@ -36,13 +60,16 @@ export function renderModel(
   model: GraphModel,
   onSelect: (commitId: string) => void,
   flaggedCommits?: Map<string, "warning" | "info">,
+  opts: RenderOptions = {},
 ): void {
   container.innerHTML = ""
+  const colors = opts.colors ?? CSS_VAR_COLORS
+  const interactive = opts.interactive ?? true
   const horizontal = model.orientation === "horizontal"
   const rowOf = new Map(model.commits.map((c, i) => [c.id, i]))
   const commitById = new Map(model.commits.map((c) => [c.id, c]))
-  const colors = computeBranchColors(model.branches)
-  const color = (name: string) => colors.get(name) ?? "#718096"
+  const branchColors = computeBranchColors(model.branches)
+  const color = (name: string) => branchColors.get(name) ?? "#718096"
 
   // First row, lane-end row, and ascending commit rows per branch.
   const firstRow = new Map<string, number>()
@@ -119,6 +146,16 @@ export function renderModel(
 
   const svg = svgEl("svg", { width, height, viewBox: `0 0 ${width} ${height}` })
   svg.setAttribute("style", `font-family: "Roboto Mono", ui-monospace, monospace`)
+  if (opts.fontFaceCss) {
+    const defs = svgEl("defs")
+    const style = svgEl("style")
+    style.textContent = opts.fontFaceCss
+    defs.appendChild(style)
+    svg.appendChild(defs)
+  }
+  if (opts.background) {
+    svg.appendChild(svgEl("rect", { x: 0, y: 0, width, height, fill: opts.background }))
+  }
   const lanesG = svgEl("g")
   const dotsG = svgEl("g")
   const labelsG = svgEl("g")
@@ -197,8 +234,10 @@ export function renderModel(
       dotAttrs["stroke-width"] = SELECT_STROKE_WIDTH
     }
     const dot = svgEl("circle", dotAttrs)
-    dot.style.cursor = "pointer"
-    dot.addEventListener("click", () => onSelect(c.id))
+    if (interactive) {
+      dot.style.cursor = "pointer"
+      dot.addEventListener("click", () => onSelect(c.id))
+    }
     dotsG.appendChild(dot)
 
     if (flaggedCommits?.has(c.id)) {
@@ -251,7 +290,7 @@ export function renderModel(
           "font-size": FONT,
           transform: `rotate(90 ${x} ${labelStart + 4})`,
         })
-        bodyLabel.style.fill = "var(--muted-foreground)"
+        bodyLabel.style.fill = colors.mutedForeground
         bodyLabel.style.fontStyle = "italic"
         bodyLabel.textContent = c.body
         labelsG.appendChild(bodyLabel)
@@ -271,7 +310,7 @@ export function renderModel(
       rx: 6,
       stroke: col,
     })
-    pill.style.fill = "var(--card)"
+    pill.style.fill = colors.card
     labelsG.appendChild(pill)
     const pillText = svgEl("text", {
       x: lx + pillW / 2,
@@ -299,8 +338,8 @@ export function renderModel(
     if (c.body) {
       const noteW = textW(c.body) + 2 * PILL_PAD
       const noteRect = svgEl("rect", { x: lx, y: ly - PILL_H / 2, width: noteW, height: PILL_H, rx: 6 })
-      noteRect.style.fill = "var(--muted)"
-      noteRect.style.stroke = "var(--border)"
+      noteRect.style.fill = colors.muted
+      noteRect.style.stroke = colors.border
       labelsG.appendChild(noteRect)
       const noteText = svgEl("text", {
         x: lx + noteW / 2,
@@ -309,7 +348,7 @@ export function renderModel(
         "dominant-baseline": "central",
         "font-size": FONT - 1,
       })
-      noteText.style.fill = "var(--muted-foreground)"
+      noteText.style.fill = colors.mutedForeground
       noteText.style.fontStyle = "italic"
       noteText.textContent = c.body
       labelsG.appendChild(noteText)
@@ -319,8 +358,8 @@ export function renderModel(
     if (c.tag) {
       const tagW = textW(c.tag) + 2 * PILL_PAD
       const tagRect = svgEl("rect", { x: lx, y: ly - PILL_H / 2, width: tagW, height: PILL_H, rx: 6 })
-      tagRect.style.fill = "var(--muted)"
-      tagRect.style.stroke = "var(--border)"
+      tagRect.style.fill = colors.muted
+      tagRect.style.stroke = colors.border
       labelsG.appendChild(tagRect)
       const tagText = svgEl("text", {
         x: lx + tagW / 2,
@@ -329,7 +368,7 @@ export function renderModel(
         "dominant-baseline": "central",
         "font-size": FONT - 1,
       })
-      tagText.style.fill = "var(--foreground)"
+      tagText.style.fill = colors.foreground
       tagText.textContent = c.tag
       labelsG.appendChild(tagText)
     }

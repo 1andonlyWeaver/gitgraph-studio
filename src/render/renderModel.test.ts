@@ -346,3 +346,51 @@ describe("renderModel", () => {
     expect(bodyEl!.getAttribute("transform") ?? "").toContain("rotate(90")
   })
 })
+
+import { CSS_VAR_COLORS } from "./renderModel"
+
+describe("renderModel export options", () => {
+  const model = {
+    branches: [{ name: "main" }],
+    commits: [
+      { id: "c1", branch: "main", subject: "with note", kind: "normal" as const, body: "a note", tag: "v1" },
+    ],
+    selectedCommitId: undefined,
+    orientation: "vertical" as const,
+  }
+
+  it("exports CSS_VAR_COLORS for the live path", () => {
+    expect(CSS_VAR_COLORS.card).toBe("var(--card)")
+  })
+
+  it("uses resolved colors instead of var() when colors are supplied", () => {
+    const container = document.createElement("div")
+    renderModel(container, model, () => {}, undefined, {
+      colors: {
+        card: "rgb(1, 2, 3)", muted: "rgb(4, 5, 6)", mutedForeground: "rgb(7, 8, 9)",
+        border: "rgb(10, 11, 12)", foreground: "rgb(13, 14, 15)",
+      },
+      background: "rgb(20, 20, 20)",
+      interactive: false,
+      fontFaceCss: "@font-face{font-family:'Roboto Mono';}",
+    })
+    const svg = container.querySelector("svg")!
+    const markup = svg.outerHTML
+    expect(markup).not.toContain("var(--")
+    expect(markup).toContain("rgb(1, 2, 3)")           // resolved card
+    expect(svg.querySelector("defs style")?.textContent).toContain("@font-face")
+    // Background rect is the first painted element, full-bleed.
+    const firstRect = svg.querySelector("rect")!
+    expect(firstRect.getAttribute("fill")).toBe("rgb(20, 20, 20)")
+  })
+
+  it("omits click cursor/handler when interactive is false", () => {
+    const container = document.createElement("div")
+    const onSelect = vi.fn()
+    renderModel(container, model, onSelect, undefined, { interactive: false })
+    const dot = container.querySelector("circle")!
+    dot.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(dot.style.cursor).toBe("")
+  })
+})
