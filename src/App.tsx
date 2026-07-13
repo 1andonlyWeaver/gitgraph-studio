@@ -79,15 +79,24 @@ export default function App() {
     }
   }
   const onImportFile = async (file: File) => {
+    let imported
     try {
-      openGraphInNewTab(await readGraphFile(file))
+      imported = await readGraphFile(file)
     } catch {
       showToast("That file isn't a valid gitgraph-studio graph.", "error")
+      return
+    }
+    if (!openGraphInNewTab(imported)) {
+      showToast("Allow pop-ups to open the imported graph in a new tab.", "error")
     }
   }
   const onDownloadJson = () => downloadGraphJson(model)
   const onDownloadSvg = () => {
-    downloadBlob(new Blob([exportSvgString(model)], { type: "image/svg+xml" }), `${graphBaseName(model)}.svg`)
+    try {
+      downloadBlob(new Blob([exportSvgString(model)], { type: "image/svg+xml" }), `${graphBaseName(model)}.svg`)
+    } catch {
+      showToast("SVG export failed.", "error")
+    }
   }
   const onDownloadPng = async () => {
     try {

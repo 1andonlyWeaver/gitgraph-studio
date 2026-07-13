@@ -1,5 +1,5 @@
 import { consumeHandoffGraph } from "@/lib/graphFile"
-import { decodeGraphFromHash } from "@/lib/shareUrl"
+import { decodeGraphFromHash, HASH_PREFIX } from "@/lib/shareUrl"
 import type { GraphModel } from "@/model/types"
 
 /**
@@ -13,7 +13,7 @@ export function readInitialModel(): GraphModel | undefined {
   if (typeof window === "undefined") return undefined
 
   const hash = window.location.hash
-  if (hash.startsWith("#g=")) {
+  if (hash.startsWith(HASH_PREFIX)) {
     const model = decodeGraphFromHash(hash)
     window.history.replaceState(null, "", window.location.pathname + window.location.search)
     return model ?? undefined

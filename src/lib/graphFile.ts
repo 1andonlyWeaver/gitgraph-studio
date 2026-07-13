@@ -53,8 +53,15 @@ export function consumeHandoffGraph(): GraphModel | null {
   }
 }
 
-/** Stash the graph and open a fresh tab that will seed it at boot. */
-export function openGraphInNewTab(model: GraphModel): void {
+/** Stash the graph and open a fresh tab that seeds it at boot. Returns false if the
+ *  browser blocked the pop-up. No `noopener` so the return value is meaningful — the
+ *  tab is our own same-origin app, so `window.opener` access is not a concern. */
+export function openGraphInNewTab(model: GraphModel): boolean {
   stashGraphForNewTab(model)
-  window.open(baseAppUrl(), "_blank", "noopener")
+  const tab = window.open(baseAppUrl(), "_blank")
+  if (tab === null) {
+    localStorage.removeItem(HANDOFF_KEY) // pop-up blocked; don't leave a stale handoff
+    return false
+  }
+  return true
 }

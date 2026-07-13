@@ -2,7 +2,7 @@ import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from
 import { deserializeGraph, serializeGraph } from "@/model/serialize"
 import type { GraphModel } from "@/model/types"
 
-const HASH_PREFIX = "#g="
+export const HASH_PREFIX = "#g="
 /** Soft ceiling on encoded payload length. Browsers hold far more, but some chat
  *  apps truncate ~2 KB; above this we steer the user to file export. */
 export const MAX_SHARE_PAYLOAD = 8192
