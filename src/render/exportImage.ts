@@ -1,0 +1,90 @@
+import type { GraphModel } from "@/model/types"
+import { ROBOTO_MONO_FONT_FACE_CSS } from "./fontFace"
+import { renderModel, type SurfaceColors } from "./renderModel"
+
+/** Resolve a CSS custom property to a concrete rgb/rgba string via a probe element,
+ *  capturing the current theme (light/dark) and preserving alpha. `getComputedStyle`
+ *  on the property name itself returns the raw oklch(), so we read a real `color`. */
+function resolveVar(token: string): string {
+  const probe = document.createElement("span")
+  probe.style.color = `var(${token})`
+  probe.style.position = "absolute"
+  probe.style.pointerEvents = "none"
+  document.documentElement.appendChild(probe)
+  const value = getComputedStyle(probe).color
+  probe.remove()
+  return value
+}
+
+export function resolveSurfaceColors(): { colors: SurfaceColors; background: string } {
+  return {
+    colors: {
+      card: resolveVar("--card"),
+      muted: resolveVar("--muted"),
+      mutedForeground: resolveVar("--muted-foreground"),
+      border: resolveVar("--border"),
+      foreground: resolveVar("--foreground"),
+    },
+    background: resolveVar("--background"),
+  }
+}
+
+/** Pure: render a static, self-contained SVG from explicit colors (no DOM probing). */
+export function buildExportSvgWith(
+  model: GraphModel,
+  colors: SurfaceColors,
+  background: string,
+  fontFaceCss: string,
+): SVGSVGElement {
+  const container = document.createElement("div")
+  renderModel(container, { ...model, selectedCommitId: undefined }, () => {}, undefined, {
+    colors,
+    background,
+    interactive: false,
+    fontFaceCss,
+  })
+  return container.querySelector("svg")!
+}
+
+export function exportSvgStringWith(
+  model: GraphModel,
+  colors: SurfaceColors,
+  background: string,
+  fontFaceCss: string,
+): string {
+  const svg = buildExportSvgWith(model, colors, background, fontFaceCss)
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(svg)}`
+}
+
+/** Live-DOM convenience: resolve the current theme + embed the font. */
+export function buildExportSvg(model: GraphModel): SVGSVGElement {
+  const { colors, background } = resolveSurfaceColors()
+  return buildExportSvgWith(model, colors, background, ROBOTO_MONO_FONT_FACE_CSS)
+}
+
+export function exportSvgString(model: GraphModel): string {
+  const { colors, background } = resolveSurfaceColors()
+  return exportSvgStringWith(model, colors, background, ROBOTO_MONO_FONT_FACE_CSS)
+}
+
+export function exportPngBlob(model: GraphModel, scale = 2): Promise<Blob> {
+  const svg = buildExportSvg(model)
+  const width = Number(svg.getAttribute("width"))
+  const height = Number(svg.getAttribute("height"))
+  const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => {
+      const canvas = document.createElement("canvas")
+      canvas.width = Math.ceil(width * scale)
+      canvas.height = Math.ceil(height * scale)
+      const ctx = canvas.getContext("2d")
+      if (!ctx) return reject(new Error("no 2d context"))
+      ctx.scale(scale, scale)
+      ctx.drawImage(img, 0, 0)
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("toBlob returned null"))), "image/png")
+    }
+    img.onerror = () => reject(new Error("SVG image load failed"))
+    img.src = svgUrl
+  })
+}
