@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import type { GraphModel } from "@/model/types"
 import { createInitialHistory, historyReducer } from "./reducer"
 
 describe("historyReducer", () => {
@@ -85,5 +86,26 @@ describe("historyReducer", () => {
     expect(afterEdit2.future).toEqual([])
     expect(afterEdit2.past).toEqual([afterUndo.present])
     expect(afterEdit2.present.title).toBe("New Title")
+  })
+})
+
+describe("createInitialHistory seeding", () => {
+  const seed: GraphModel = {
+    branches: [{ name: "main" }],
+    commits: [{ id: "c1", branch: "main", subject: "seeded", kind: "normal" }],
+    selectedCommitId: undefined,
+    orientation: "horizontal",
+  }
+
+  it("uses the seed as present with empty history", () => {
+    const state = createInitialHistory(seed)
+    expect(state.present).toEqual(seed)
+    expect(state.past).toEqual([])
+    expect(state.future).toEqual([])
+  })
+
+  it("falls back to the default model without a seed", () => {
+    const state = createInitialHistory()
+    expect(state.present.branches.map((b) => b.name)).toEqual(["main"])
   })
 })

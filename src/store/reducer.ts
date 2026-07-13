@@ -82,8 +82,8 @@ export interface HistoryState {
 
 const VIEW_ACTIONS = new Set(["SELECT_COMMIT", "DESELECT_COMMIT"])
 
-export function createInitialHistory(): HistoryState {
-  return { past: [], present: createInitialModel(), future: [] }
+export function createInitialHistory(seed?: GraphModel): HistoryState {
+  return { past: [], present: seed ?? createInitialModel(), future: [] }
 }
 
 export function historyReducer(state: HistoryState, action: GitAction): HistoryState {
