@@ -393,4 +393,34 @@ describe("renderModel export options", () => {
     expect(onSelect).not.toHaveBeenCalled()
     expect(dot.style.cursor).toBe("")
   })
+
+  it("omits body notes when showNotes is false", () => {
+    const base = createInitialModel()
+    const model = {
+      ...base,
+      commits: base.commits.map((c) => (c.id === "c1" ? { ...c, body: "a private note" } : c)),
+    }
+    const container = document.createElement("div")
+    renderModel(container, model, () => {}, undefined, { showNotes: false })
+    expect(container.textContent).not.toContain("a private note")
+  })
+
+  it("omits tags when showTags is false", () => {
+    const base = createInitialModel()
+    const model = {
+      ...base,
+      commits: base.commits.map((c) => (c.id === "c1" ? { ...c, tag: "v9.9" } : c)),
+    }
+    const container = document.createElement("div")
+    renderModel(container, model, () => {}, undefined, { showTags: false })
+    expect(container.textContent).not.toContain("v9.9")
+  })
+
+  it("uses a provided branchColors map for the dot fill", () => {
+    const model = createInitialModel()
+    const container = document.createElement("div")
+    renderModel(container, model, () => {}, undefined, { branchColors: new Map([["main", "#123456"]]) })
+    const dot = container.querySelector("circle") as SVGCircleElement
+    expect(dot.getAttribute("fill")).toBe("#123456")
+  })
 })
