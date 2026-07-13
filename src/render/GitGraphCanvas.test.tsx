@@ -30,3 +30,11 @@ describe("GitGraphCanvas zoom", () => {
     expect(screen.getByTestId("git-graph-canvas").style.zoom).toBe("1.5")
   })
 })
+
+describe("GitGraphCanvas view options", () => {
+  it("uses an explicit branchColors prop for the dot fill", () => {
+    renderCanvas({ branchColors: new Map([["main", "#654321"]]) })
+    const dot = screen.getByTestId("git-graph-canvas").querySelector("circle") as SVGCircleElement
+    expect(dot.getAttribute("fill")).toBe("#654321")
+  })
+})
