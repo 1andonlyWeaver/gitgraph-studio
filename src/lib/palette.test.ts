@@ -70,4 +70,23 @@ describe("computeBranchColors", () => {
   it("branchColor resolves a single branch's color", () => {
     expect(branchColor(BRANCHES, "develop")).toBe(computeBranchColors(BRANCHES).get("develop"))
   })
+
+  it("lets an explicit branch color override the computed lineage color", () => {
+    const overridden: BranchNode[] = BRANCHES.map((b) =>
+      b.name === "develop" ? { ...b, color: "#ff0000" } : b,
+    )
+    const colors = computeBranchColors(overridden)
+    expect(colors.get("develop")).toBe("#ff0000")
+  })
+
+  it("an override does not change how other branches are computed", () => {
+    const overridden: BranchNode[] = BRANCHES.map((b) =>
+      b.name === "develop" ? { ...b, color: "#ff0000" } : b,
+    )
+    const base = computeBranchColors(BRANCHES)
+    const withOverride = computeBranchColors(overridden)
+    expect(withOverride.get("feature/alpha")).toBe(base.get("feature/alpha"))
+    expect(withOverride.get("main")).toBe(base.get("main"))
+    expect(withOverride.get("feature/beta")).toBe(base.get("feature/beta"))
+  })
 })

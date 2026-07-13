@@ -7,6 +7,8 @@ export interface BranchNode {
   from?: string
   /** Id of the commit this branch was created from. Undefined only for the root branch (main). */
   fromCommit?: string
+  /** Explicit color override (canonical `#rrggbb`); undefined uses the computed lineage color. */
+  color?: string
 }
 
 interface CommitBase {
