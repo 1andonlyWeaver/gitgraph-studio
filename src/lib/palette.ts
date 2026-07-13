@@ -100,6 +100,9 @@ export function computeBranchColors(branches: BranchNode[]): Map<string, string>
   for (const [name, c] of hsl) out.set(name, hslToHex(c.h, c.s, c.l))
   // Orphan/cycle safety: any unreached branch falls back to slate.
   for (const b of branches) if (!out.has(b.name)) out.set(b.name, hslToHex(SLATE.h, SLATE.s, SLATE.l))
+  // Per-branch overrides win last: an explicit color replaces the computed lineage
+  // color for that branch only, without affecting how any other branch was computed.
+  for (const b of branches) if (b.color) out.set(b.name, b.color)
   return out
 }
 
