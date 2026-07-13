@@ -243,6 +243,58 @@ describe("App", () => {
     }
   })
 
+  it("hides a branch's commits when unchecked in the View menu", async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+
+    // Create a second branch so there are two dots.
+    await user.click(screen.getByRole("button", { name: /create branch/i }))
+    const dialog = screen.getByRole("dialog")
+    await user.type(within(dialog).getByLabelText(/branch name/i), "feature")
+    await user.click(within(dialog).getByRole("button", { name: /^create$/i }))
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+
+    // Open the View menu and hide "feature" (scope to the menu item — "feature"
+    // also appears as a branch pill in the canvas SVG).
+    const trigger = screen.getByRole("button", { name: /view options/i })
+    fireEvent.pointerDown(trigger, { button: 0, isPrimary: true })
+    fireEvent.pointerUp(trigger, { button: 0, isPrimary: true })
+    fireEvent.click(trigger)
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: /feature/i }))
+
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+  })
+
+  it("deselects a commit when its branch is hidden via the View menu", async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+
+    await user.click(screen.getByRole("button", { name: /create branch/i }))
+    const dialog = screen.getByRole("dialog")
+    await user.type(within(dialog).getByLabelText(/branch name/i), "feature")
+    await user.click(within(dialog).getByRole("button", { name: /^create$/i }))
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+
+    // Select the feature commit (the last dot).
+    const dots = canvas.querySelectorAll("circle")
+    ;(dots[dots.length - 1] as SVGCircleElement).dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    expect(await screen.findByRole("button", { name: /add commit/i })).toBeInTheDocument()
+
+    // Hide "feature" → selection should clear (inspector gone, placeholder back).
+    const trigger = screen.getByRole("button", { name: /view options/i })
+    fireEvent.pointerDown(trigger, { button: 0, isPrimary: true })
+    fireEvent.pointerUp(trigger, { button: 0, isPrimary: true })
+    fireEvent.click(trigger)
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: /feature/i }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /add commit/i })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByText(/select a commit dot to edit it/i)).toBeInTheDocument()
+  })
+
   it("hides the warnings panel when warnings are switched off", async () => {
     renderApp()
     await userEvent.click(screen.getByRole("button", { name: /create branch/i }))

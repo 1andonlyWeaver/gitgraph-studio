@@ -19,6 +19,7 @@ interface Props {
   onMoveDown: () => void
   onDelete: () => void
   onRenameBranch: () => void
+  onChangeColor: () => void
   onDeleteBranch: () => void
   onDeselect: () => void
   onMoveBranchLeft: () => void
@@ -40,6 +41,7 @@ export function ActionBar({
   onMoveDown,
   onDelete,
   onRenameBranch,
+  onChangeColor,
   onDeleteBranch,
   onDeselect,
   onMoveBranchLeft,
@@ -71,6 +73,7 @@ export function ActionBar({
           onMoveDown={onMoveDown}
           onDelete={onDelete}
           onRenameBranch={onRenameBranch}
+          onChangeColor={onChangeColor}
           onDeleteBranch={onDeleteBranch}
           onDeselect={onDeselect}
           onMoveBranchLeft={onMoveBranchLeft}

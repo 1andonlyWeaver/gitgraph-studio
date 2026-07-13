@@ -1,8 +1,14 @@
 import { useLayoutEffect, useRef } from "react"
+import type { GraphModel } from "@/model/types"
 import { useGit } from "@/store/GitProvider"
 import { renderModel } from "./renderModel"
 
 interface Props {
+  /** The model to render. Defaults to the store model (keeps standalone usage working). */
+  model?: GraphModel
+  branchColors?: Map<string, string>
+  showNotes?: boolean
+  showTags?: boolean
   flaggedCommits?: Map<string, "warning" | "info">
   /** Rendering zoom factor. Applied as CSS `zoom` (layout-affecting), so the
    * scroll/pan area and commit-dot hit-testing scale together. `1` is a no-op —
@@ -10,8 +16,16 @@ interface Props {
   zoom?: number
 }
 
-export function GitGraphCanvas({ flaggedCommits, zoom = 1 }: Props) {
-  const { model, dispatch } = useGit()
+export function GitGraphCanvas({
+  model: modelProp,
+  branchColors,
+  showNotes,
+  showTags,
+  flaggedCommits,
+  zoom = 1,
+}: Props) {
+  const { model: storeModel, dispatch } = useGit()
+  const model = modelProp ?? storeModel
   const containerRef = useRef<HTMLDivElement>(null)
 
   // The swimlane renderer sizes the SVG deterministically from character counts
@@ -25,11 +39,12 @@ export function GitGraphCanvas({ flaggedCommits, zoom = 1 }: Props) {
       model,
       (commitId) => dispatch({ type: "SELECT_COMMIT", commitId }),
       flaggedCommits,
+      { branchColors, showNotes, showTags },
     )
     return () => {
       container.innerHTML = ""
     }
-  }, [model, dispatch, flaggedCommits])
+  }, [model, dispatch, flaggedCommits, branchColors, showNotes, showTags])
 
   // `zoom` (not `transform: scale`) so the parent's scrollable area grows with
   // the zoomed SVG and pointer coordinates stay in sync for commit selection.

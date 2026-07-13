@@ -1,3 +1,4 @@
+import { parseColor } from "@/lib/color"
 import { branchExists, branchOfCommit, findCommit } from "./helpers"
 import { nextCommitId } from "./ids"
 import { validateCreateBranch } from "./validation"
@@ -137,7 +138,7 @@ export function canMove(model: GraphModel, id: string, direction: "up" | "down")
 }
 
 /** Remove `kept` down to a causally valid set, prune empty branches, fix selection. */
-function pruneToValid(model: GraphModel, kept: CommitNode[]): GraphModel {
+export function pruneToValid(model: GraphModel, kept: CommitNode[]): GraphModel {
   for (;;) {
     const seenBranches = new Set<string>()
     const seenCommitIds = new Set<string>()
@@ -205,6 +206,33 @@ export function renameBranch(
       return c.kind === "merge"
         ? { ...c, branch, mergeFrom: c.mergeFrom === oldName ? trimmed : c.mergeFrom }
         : { ...c, branch }
+    }),
+  }
+}
+
+export function setBranchColor(
+  model: GraphModel,
+  { name, color }: { name: string; color?: string },
+): GraphModel {
+  const branch = model.branches.find((b) => b.name === name)
+  if (!branch) return model
+  // Normalize to the canonical `#rrggbb`; `undefined` clears the override. An
+  // unparseable color is ignored (no-op) so the stored value is always canonical,
+  // regardless of caller — the model layer owns this invariant, not just the dialog.
+  const parsed = color === undefined ? undefined : parseColor(color)
+  if (color !== undefined && parsed === null) return model
+  const next: string | undefined = parsed ?? undefined
+  if (branch.color === next) return model
+  return {
+    ...model,
+    branches: model.branches.map((b) => {
+      if (b.name !== name) return b
+      if (next === undefined) {
+        const copy = { ...b }
+        delete copy.color
+        return copy
+      }
+      return { ...b, color: next }
     }),
   }
 }

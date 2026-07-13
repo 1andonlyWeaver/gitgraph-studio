@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
+import { createInitialModel } from "@/model/operations"
 import type { GraphModel } from "@/model/types"
-import { buildExportSvgWith, exportSvgStringWith } from "./exportImage"
+import { buildExportSvgWith, exportSvgString, exportSvgStringWith } from "./exportImage"
 
 const model: GraphModel = {
   branches: [{ name: "main" }],
@@ -31,5 +32,22 @@ describe("image export builder", () => {
     const str = exportSvgStringWith(model, colors, "rgb(20,20,20)", "")
     expect(str.startsWith("<?xml")).toBe(true)
     expect(str).toContain("<svg")
+  })
+})
+
+describe("export view options", () => {
+  it("omits a tag from the exported SVG when showTags is false", () => {
+    const base = createInitialModel()
+    const tagged = {
+      ...base,
+      commits: base.commits.map((c) => (c.id === "c1" ? { ...c, tag: "v9.9" } : c)),
+    }
+    expect(exportSvgString(tagged, { showTags: false })).not.toContain("v9.9")
+    expect(exportSvgString(tagged)).toContain("v9.9")
+  })
+
+  it("uses a provided branchColors map for exported dots", () => {
+    const svg = exportSvgString(createInitialModel(), { branchColors: new Map([["main", "#123456"]]) })
+    expect(svg).toContain("#123456")
   })
 })

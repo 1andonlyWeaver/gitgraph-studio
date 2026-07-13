@@ -21,6 +21,7 @@ function props(overrides = {}) {
     onMoveDown: vi.fn(),
     onDelete: vi.fn(),
     onRenameBranch: vi.fn(),
+    onChangeColor: vi.fn(),
     onDeleteBranch: vi.fn(),
     onDeselect: vi.fn(),
     onMoveBranchLeft: vi.fn(),

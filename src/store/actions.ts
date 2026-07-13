@@ -10,6 +10,7 @@ export type GitAction =
   | { type: "MOVE_COMMIT"; direction: "up" | "down" }
   | { type: "MOVE_BRANCH"; direction: "left" | "right" }
   | { type: "RENAME_BRANCH"; newName: string }
+  | { type: "SET_BRANCH_COLOR"; name: string; color?: string }
   | { type: "TOGGLE_ORIENTATION" }
   | { type: "SET_TITLE"; title: string }
   | { type: "NEW_GRAPH" }

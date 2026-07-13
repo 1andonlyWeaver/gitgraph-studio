@@ -13,6 +13,7 @@ import {
   newGraph,
   renameBranch,
   selectCommit,
+  setBranchColor,
   setTitle,
   toggleOrientation,
 } from "@/model/operations"
@@ -59,6 +60,8 @@ export function gitReducer(state: GraphModel, action: GitAction): GraphModel {
       const old = branchOfSelected(state)
       return old ? renameBranch(state, { oldName: old, newName: action.newName }) : state
     }
+    case "SET_BRANCH_COLOR":
+      return setBranchColor(state, { name: action.name, color: action.color })
     case "TOGGLE_ORIENTATION":
       return toggleOrientation(state)
     case "SET_TITLE":

@@ -92,6 +92,11 @@ describe("Toolbar", () => {
     ).toBeInTheDocument()
   })
 
+  it("renders a provided viewControl in the toolbar", () => {
+    renderWithTooltip(<Toolbar {...props({ viewControl: <button>my-view-control</button> })} />)
+    expect(screen.getByRole("button", { name: "my-view-control" })).toBeInTheDocument()
+  })
+
   it("has a Toggle theme button regardless of theme", () => {
     const { rerender } = renderWithTooltip(<Toolbar {...props({ theme: "light" })} />)
     expect(screen.getByRole("button", { name: /toggle theme/i })).toBeInTheDocument()

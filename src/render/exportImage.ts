@@ -2,6 +2,13 @@ import type { GraphModel } from "@/model/types"
 import { ROBOTO_MONO_FONT_FACE_CSS } from "./fontFace"
 import { renderModel, type SurfaceColors } from "./renderModel"
 
+/** Caller-supplied view options that must match the on-screen canvas exactly. */
+export interface RenderView {
+  branchColors?: Map<string, string>
+  showNotes?: boolean
+  showTags?: boolean
+}
+
 /** Paint a CSS color onto a 1px canvas and read the pixel back as an sRGB
  *  rgb()/rgba() string. A cross-engine way to normalize any valid color — modern
  *  engines keep the theme's colors in oklch() through getComputedStyle, and an
@@ -52,6 +59,7 @@ export function buildExportSvgWith(
   colors: SurfaceColors,
   background: string,
   fontFaceCss: string,
+  view: RenderView = {},
 ): SVGSVGElement {
   const container = document.createElement("div")
   renderModel(container, { ...model, selectedCommitId: undefined }, () => {}, undefined, {
@@ -59,6 +67,9 @@ export function buildExportSvgWith(
     background,
     interactive: false,
     fontFaceCss,
+    branchColors: view.branchColors,
+    showNotes: view.showNotes,
+    showTags: view.showTags,
   })
   return container.querySelector("svg")!
 }
@@ -68,24 +79,25 @@ export function exportSvgStringWith(
   colors: SurfaceColors,
   background: string,
   fontFaceCss: string,
+  view: RenderView = {},
 ): string {
-  const svg = buildExportSvgWith(model, colors, background, fontFaceCss)
+  const svg = buildExportSvgWith(model, colors, background, fontFaceCss, view)
   return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(svg)}`
 }
 
 /** Live-DOM convenience: resolve the current theme + embed the font. */
-export function buildExportSvg(model: GraphModel): SVGSVGElement {
+export function buildExportSvg(model: GraphModel, view: RenderView = {}): SVGSVGElement {
   const { colors, background } = resolveSurfaceColors()
-  return buildExportSvgWith(model, colors, background, ROBOTO_MONO_FONT_FACE_CSS)
+  return buildExportSvgWith(model, colors, background, ROBOTO_MONO_FONT_FACE_CSS, view)
 }
 
-export function exportSvgString(model: GraphModel): string {
+export function exportSvgString(model: GraphModel, view: RenderView = {}): string {
   const { colors, background } = resolveSurfaceColors()
-  return exportSvgStringWith(model, colors, background, ROBOTO_MONO_FONT_FACE_CSS)
+  return exportSvgStringWith(model, colors, background, ROBOTO_MONO_FONT_FACE_CSS, view)
 }
 
-export function exportPngBlob(model: GraphModel, scale = 2): Promise<Blob> {
-  const svg = buildExportSvg(model)
+export function exportPngBlob(model: GraphModel, view: RenderView = {}, scale = 2): Promise<Blob> {
+  const svg = buildExportSvg(model, view)
   const width = Number(svg.getAttribute("width"))
   const height = Number(svg.getAttribute("height"))
   const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`

@@ -38,6 +38,13 @@ export interface RenderOptions {
   background?: string
   interactive?: boolean
   fontFaceCss?: string
+  /** Hide the italic body-note label when false (default true). */
+  showNotes?: boolean
+  /** Hide the tag flag when false (default true; vertical layout only). */
+  showTags?: boolean
+  /** Precomputed name→color map; when provided, used instead of computing from
+   *  model.branches, so a filtered subset keeps colors stable. */
+  branchColors?: Map<string, string>
 }
 
 /** Live-canvas colors: CSS variables the browser resolves at paint (keeps theme instant). */
@@ -68,7 +75,9 @@ export function renderModel(
   const horizontal = model.orientation === "horizontal"
   const rowOf = new Map(model.commits.map((c, i) => [c.id, i]))
   const commitById = new Map(model.commits.map((c) => [c.id, c]))
-  const branchColors = computeBranchColors(model.branches)
+  const branchColors = opts.branchColors ?? computeBranchColors(model.branches)
+  const showNotes = opts.showNotes ?? true
+  const showTags = opts.showTags ?? true
   const color = (name: string) => branchColors.get(name) ?? "#718096"
 
   // First row, lane-end row, and ascending commit rows per branch.
@@ -130,10 +139,12 @@ export function renderModel(
   let maxLabelW = 0
   let maxHLabel = 0
   for (const c of model.commits) {
-    maxLabelW = Math.max(maxLabelW, labelWidth(c.branch, c.subject, c.body, c.tag))
+    const body = showNotes ? c.body : undefined
+    const tag = showTags ? c.tag : undefined
+    maxLabelW = Math.max(maxLabelW, labelWidth(c.branch, c.subject, body, tag))
     maxHLabel = Math.max(
       maxHLabel,
-      textW(`${c.branch}: ${c.subject}`) + (c.body ? GAP + textW(c.body) : 0),
+      textW(`${c.branch}: ${c.subject}`) + (body ? GAP + textW(body) : 0),
     )
   }
 
@@ -281,7 +292,7 @@ export function renderModel(
       })
       t.textContent = `${c.branch}: ${c.subject}`
       labelsG.appendChild(t)
-      if (c.body) {
+      if (c.body && showNotes) {
         const bodyLabel = svgEl("text", {
           x: x + textW(`${c.branch}: ${c.subject}`) + GAP,
           y: labelStart + 4,
@@ -335,7 +346,7 @@ export function renderModel(
     labelsG.appendChild(subjText)
     lx += textW(c.subject) + GAP
 
-    if (c.body) {
+    if (c.body && showNotes) {
       const noteW = textW(c.body) + 2 * PILL_PAD
       const noteRect = svgEl("rect", { x: lx, y: ly - PILL_H / 2, width: noteW, height: PILL_H, rx: 6 })
       noteRect.style.fill = colors.muted
@@ -355,7 +366,7 @@ export function renderModel(
       lx += noteW + GAP
     }
 
-    if (c.tag) {
+    if (c.tag && showTags) {
       const tagW = textW(c.tag) + 2 * PILL_PAD
       const tagRect = svgEl("rect", { x: lx, y: ly - PILL_H / 2, width: tagW, height: PILL_H, rx: 6 })
       tagRect.style.fill = colors.muted

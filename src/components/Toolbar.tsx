@@ -21,6 +21,7 @@ interface Props extends ShareHandlers {
   onNewGraph: () => void
   onToggleTheme: () => void
   warningsControl?: ReactNode
+  viewControl?: ReactNode
 }
 
 export function Toolbar({
@@ -36,6 +37,7 @@ export function Toolbar({
   onNewGraph,
   onToggleTheme,
   warningsControl,
+  viewControl,
   onCopyShareLink,
   onImportFile,
   onDownloadJson,
@@ -92,6 +94,7 @@ export function Toolbar({
         <div className="ml-auto flex items-center gap-0.5">
           <IconButton icon={Undo2} label="Undo" onClick={onUndo} disabled={!canUndo} />
           <IconButton icon={Redo2} label="Redo" onClick={onRedo} disabled={!canRedo} />
+          {viewControl}
           {warningsControl}
           <ToolbarOverflowMenu
             orientation={orientation}
@@ -113,6 +116,7 @@ export function Toolbar({
             onClick={onTranspose}
           />
           <IconButton icon={theme === "dark" ? Sun : Moon} label="Toggle theme" onClick={onToggleTheme} />
+          {viewControl}
           {warningsControl}
           <Separator orientation="vertical" className="mx-1 h-5" />
           <ShareMenu {...shareHandlers} />

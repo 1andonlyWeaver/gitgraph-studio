@@ -6,6 +6,7 @@ import {
   ChevronDown,
   GitBranch,
   GitMerge,
+  Palette,
   Pencil,
   PenLine,
   Plus,
@@ -40,6 +41,7 @@ interface Props {
   onMoveDown: () => void
   onDelete: () => void
   onRenameBranch: () => void
+  onChangeColor: () => void
   onDeleteBranch: () => void
   onDeselect: () => void
   onMoveBranchLeft: () => void
@@ -60,6 +62,7 @@ export function CommitInspector({
   onMoveDown,
   onDelete,
   onRenameBranch,
+  onChangeColor,
   onDeleteBranch,
   onDeselect,
   onMoveBranchLeft,
@@ -134,6 +137,10 @@ export function CommitInspector({
             <DropdownMenuItem onSelect={onRenameBranch}>
               <PenLine className="size-4" />
               Rename branch…
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onChangeColor}>
+              <Palette className="size-4" />
+              Change color…
             </DropdownMenuItem>
             {canReorderBranches && (
               <>

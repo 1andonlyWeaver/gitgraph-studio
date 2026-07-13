@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { GraphModel } from "./types"
+import { createBranch, createInitialModel, setBranchColor } from "./operations"
 import { APP_TAG, SCHEMA_VERSION, deserializeGraph, InvalidGraphError, serializeGraph } from "./serialize"
 
 const model: GraphModel = {
@@ -131,5 +132,41 @@ describe("deserializeGraph", () => {
     expect(back).not.toHaveProperty("hacked")
     expect(back.branches[0]).toEqual({ name: "main" })
     expect(back.commits[0]).toEqual({ id: "c1", branch: "main", subject: "x", kind: "normal" })
+  })
+})
+
+describe("color serialization", () => {
+  it("round-trips a branch color override", () => {
+    const base = createBranch(createInitialModel(), {
+      branchName: "feature",
+      fromCommitId: "c1",
+      firstCommitMessage: "x",
+    })
+    const withColor = setBranchColor(base, { name: "feature", color: "#ff0000" })
+    const restored = deserializeGraph(JSON.parse(JSON.stringify(serializeGraph(withColor))))
+    expect(restored.branches.find((b) => b.name === "feature")?.color).toBe("#ff0000")
+  })
+
+  it("normalizes a stored color on the way in", () => {
+    const payload = {
+      app: "gitgraph-studio",
+      v: 1,
+      orientation: "vertical",
+      branches: [{ name: "main", color: "#FFF" }],
+      commits: [{ id: "c1", branch: "main", subject: "x", kind: "normal" }],
+    }
+    const restored = deserializeGraph(payload)
+    expect(restored.branches[0].color).toBe("#ffffff")
+  })
+
+  it("rejects an invalid stored color", () => {
+    const payload = {
+      app: "gitgraph-studio",
+      v: 1,
+      orientation: "vertical",
+      branches: [{ name: "main", color: "not-a-color" }],
+      commits: [{ id: "c1", branch: "main", subject: "x", kind: "normal" }],
+    }
+    expect(() => deserializeGraph(payload)).toThrow(/invalid color/i)
   })
 })
