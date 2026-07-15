@@ -79,14 +79,34 @@ describe("computeBranchColors", () => {
     expect(colors.get("develop")).toBe("#ff0000")
   })
 
-  it("an override does not change how other branches are computed", () => {
+  it("re-derives a leaf from its recolored parent, leaving ancestors and other subtrees alone", () => {
     const overridden: BranchNode[] = BRANCHES.map((b) =>
-      b.name === "develop" ? { ...b, color: "#ff0000" } : b,
+      b.name === "develop" ? { ...b, color: "#cc3e3e" } : b,
     )
     const base = computeBranchColors(BRANCHES)
     const withOverride = computeBranchColors(overridden)
-    expect(withOverride.get("feature/alpha")).toBe(base.get("feature/alpha"))
+    // develop's leaf child now derives from the red override, not develop's teal anchor.
+    expect(withOverride.get("feature/alpha")).not.toBe(base.get("feature/alpha"))
+    const h = hueOf(withOverride.get("feature/alpha")!)
+    expect(h < 60 || h > 300).toBe(true) // red family
+    // the ancestor and the unrelated subtree are unaffected.
     expect(withOverride.get("main")).toBe(base.get("main"))
     expect(withOverride.get("feature/beta")).toBe(base.get("feature/beta"))
+  })
+
+  it("keeps a line branch's anchor when an ancestor is recolored; leaf children inherit", () => {
+    const overridden: BranchNode[] = BRANCHES.map((b) =>
+      b.name === "main" ? { ...b, color: "#cc3e3e" } : b,
+    )
+    const base = computeBranchColors(BRANCHES)
+    const withOverride = computeBranchColors(overridden)
+    // develop is a line (it has a child) → keeps its distinct anchor despite main's recolor.
+    expect(withOverride.get("develop")).toBe(base.get("develop"))
+    // feature/alpha derives from develop (unaffected) → unchanged.
+    expect(withOverride.get("feature/alpha")).toBe(base.get("feature/alpha"))
+    // feature/beta is main's leaf child → inherits the red family.
+    expect(withOverride.get("feature/beta")).not.toBe(base.get("feature/beta"))
+    const h = hueOf(withOverride.get("feature/beta")!)
+    expect(h < 60 || h > 300).toBe(true)
   })
 })

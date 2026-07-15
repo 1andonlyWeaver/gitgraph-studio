@@ -85,18 +85,20 @@ export default function App() {
   }
 
   // Final colors (overrides applied) computed from the FULL branch set, so filtering
-  // never recolors survivors. `autoColors` strips overrides to feed the dialog's
-  // "auto" baseline. `visibleModel` is the view-only filtered graph.
+  // never recolors survivors. `selectedAutoColor` is the selected branch's color with
+  // only its OWN override stripped (ancestors' kept) — the dialog's reset-to-auto
+  // baseline. `visibleModel` is the view-only filtered graph.
   const branchColors = useMemo(() => computeBranchColors(model.branches), [model.branches])
-  const autoColors = useMemo(
-    () =>
-      computeBranchColors(
-        model.branches.map((b) =>
-          b.color === undefined ? b : { name: b.name, from: b.from, fromCommit: b.fromCommit },
-        ),
-      ),
-    [model.branches],
-  )
+  const selectedBranch = selected?.branch
+  const selectedAutoColor = useMemo(() => {
+    if (!selectedBranch) return undefined
+    const stripped = model.branches.map((b) =>
+      b.name === selectedBranch && b.color !== undefined
+        ? { name: b.name, from: b.from, fromCommit: b.fromCommit }
+        : b,
+    )
+    return computeBranchColors(stripped).get(selectedBranch)
+  }, [model.branches, selectedBranch])
   const visibleModel = useMemo(
     () => applyBranchVisibility(model, hiddenBranches),
     [model, hiddenBranches],
@@ -368,7 +370,7 @@ export default function App() {
           onOpenChange={(o) => (o ? setModal("color") : close())}
           branchName={selected.branch}
           currentColor={model.branches.find((b) => b.name === selected.branch)?.color}
-          defaultColor={autoColors.get(selected.branch) ?? "#718096"}
+          defaultColor={selectedAutoColor ?? "#718096"}
           onApply={(color) => dispatch({ type: "SET_BRANCH_COLOR", name: selected.branch, color })}
         />
       )}

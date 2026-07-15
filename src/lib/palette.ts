@@ -35,6 +35,33 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${f(0)}${f(8)}${f(4)}`
 }
 
+/** Inverse of `hslToHex` for canonical `#rrggbb`. Returns h in degrees (0–360),
+ *  s/l in 0–100. Falls back to SLATE for anything unexpected (overrides are always
+ *  canonical). Used so a leaf can derive from its parent's overridden color. */
+function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return { ...SLATE }
+  const n = parseInt(m[1], 16)
+  const r = ((n >> 16) & 255) / 255
+  const g = ((n >> 8) & 255) / 255
+  const b = (n & 255) / 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  const d = max - min
+  let h = 0
+  let s = 0
+  if (d !== 0) {
+    s = d / (1 - Math.abs(2 * l - 1))
+    if (max === r) h = ((g - b) / d) % 6
+    else if (max === g) h = (b - r) / d + 2
+    else h = (r - g) / d + 4
+    h *= 60
+    if (h < 0) h += 360
+  }
+  return { h, s: s * 100, l: l * 100 }
+}
+
 /**
  * Color every branch from the `from` tree so color communicates lineage:
  * - the root (main) is a neutral slate trunk;
@@ -42,6 +69,7 @@ function hslToHex(h: number, s: number, l: number): string {
  * - a leaf inherits its parent's hue, set apart by lightness across leaf siblings.
  */
 export function computeBranchColors(branches: BranchNode[]): Map<string, string> {
+  const branchByName = new Map(branches.map((b) => [b.name, b]))
   const childrenOf = new Map<string, BranchNode[]>()
   const roots: BranchNode[] = []
   for (const b of branches) {
@@ -75,7 +103,12 @@ export function computeBranchColors(branches: BranchNode[]): Map<string, string>
     } else if (isLine) {
       hsl.set(b.name, { h: LINE_HUES[lineCounter++ % LINE_HUES.length], s: 58, l: 52 })
     } else {
-      const parent = hsl.get(b.from) ?? SLATE
+      // Derive from the parent's EFFECTIVE color: its override (if any) wins, so
+      // recoloring a parent flows down to its leaf children; otherwise the parent's
+      // computed lineage HSL, as before.
+      const parentNode = branchByName.get(b.from)
+      const parentHsl =
+        (parentNode?.color ? hexToHsl(parentNode.color) : hsl.get(b.from)) ?? SLATE
       const leafSiblings = (childrenOf.get(b.from) ?? []).filter(
         (c) => (childrenOf.get(c.name) ?? []).length === 0,
       )
@@ -87,10 +120,10 @@ export function computeBranchColors(branches: BranchNode[]): Map<string, string>
       const HUE_STEP = 26
       const dir = idx % 2 === 0 ? 1 : -1
       const magnitude = HUE_STEP + Math.floor(idx / 2) * 18
-      const h = (parent.h + dir * magnitude + 360) % 360
+      const h = (parentHsl.h + dir * magnitude + 360) % 360
       // Floor the saturation so the hue reads even off the neutral (low-saturation) trunk.
-      const s = Math.max(46, Math.round(parent.s * 0.92))
-      const l = Math.max(44, Math.min(68, parent.l + 8))
+      const s = Math.max(46, Math.round(parentHsl.s * 0.92))
+      const l = Math.max(44, Math.min(68, parentHsl.l + 8))
       hsl.set(b.name, { h, s, l })
     }
     for (const k of kids) queue.push(k)
