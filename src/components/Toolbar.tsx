@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { Columns2, FilePlus2, GitBranch, Moon, Redo2, Rows2, Sun, Undo2 } from "lucide-react"
+import { Columns2, FilePlus2, GitBranch, Moon, Play, Redo2, Rows2, Sun, Undo2 } from "lucide-react"
 import { IconButton } from "@/components/IconButton"
 import { ShareMenu, type ShareHandlers } from "@/components/ShareMenu"
 import { ToolbarOverflowMenu } from "@/components/ToolbarOverflowMenu"
@@ -20,6 +20,9 @@ interface Props extends ShareHandlers {
   onRedo: () => void
   onNewGraph: () => void
   onToggleTheme: () => void
+  onPlay?: () => void
+  canPlay?: boolean
+  presenting?: boolean
   warningsControl?: ReactNode
   viewControl?: ReactNode
 }
@@ -36,6 +39,9 @@ export function Toolbar({
   onRedo,
   onNewGraph,
   onToggleTheme,
+  onPlay,
+  canPlay = true,
+  presenting = false,
   warningsControl,
   viewControl,
   onCopyShareLink,
@@ -59,6 +65,29 @@ export function Toolbar({
     onDownloadJson,
     onDownloadPng,
     onDownloadSvg,
+  }
+
+  if (presenting) {
+    // Clean presentation stage: static title + theme toggle only.
+    return (
+      <header className="animate-rise flex h-12 shrink-0 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur">
+        <div className="flex shrink-0 select-none items-center gap-1.5 pr-1 text-sm">
+          <GitBranch className="size-4 text-muted-foreground" />
+          <span className="font-semibold tracking-tight max-sm:hidden">
+            gitgraph<span className="text-muted-foreground">/studio</span>
+          </span>
+        </div>
+        <Separator orientation="vertical" className="mx-1 h-5 max-sm:hidden" />
+        <span className="min-w-0 flex-1 truncate px-2 py-1 text-sm text-muted-foreground">
+          {title || "Untitled graph"}
+        </span>
+        <IconButton
+          icon={theme === "dark" ? Sun : Moon}
+          label="Toggle theme"
+          onClick={onToggleTheme}
+        />
+      </header>
+    )
   }
 
   return (
@@ -94,6 +123,9 @@ export function Toolbar({
         <div className="ml-auto flex items-center gap-0.5">
           <IconButton icon={Undo2} label="Undo" onClick={onUndo} disabled={!canUndo} />
           <IconButton icon={Redo2} label="Redo" onClick={onRedo} disabled={!canRedo} />
+          {onPlay && (
+            <IconButton icon={Play} label="Play from start" onClick={onPlay} disabled={!canPlay} />
+          )}
           {viewControl}
           {warningsControl}
           <ToolbarOverflowMenu
@@ -116,6 +148,9 @@ export function Toolbar({
             onClick={onTranspose}
           />
           <IconButton icon={theme === "dark" ? Sun : Moon} label="Toggle theme" onClick={onToggleTheme} />
+          {onPlay && (
+            <IconButton icon={Play} label="Play from start" onClick={onPlay} disabled={!canPlay} />
+          )}
           {viewControl}
           {warningsControl}
           <Separator orientation="vertical" className="mx-1 h-5" />

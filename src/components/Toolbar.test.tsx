@@ -194,3 +194,34 @@ describe("Toolbar share menu (desktop)", () => {
     expect(p.onDownloadJson).toHaveBeenCalledOnce()
   })
 })
+
+describe("Toolbar — playback", () => {
+  it("renders a Play button when onPlay is provided and fires it", async () => {
+    const onPlay = vi.fn()
+    renderWithTooltip(<Toolbar {...props({ onPlay, canPlay: true })} />)
+    const play = screen.getByRole("button", { name: /play from start/i })
+    await userEvent.click(play)
+    expect(onPlay).toHaveBeenCalledOnce()
+  })
+
+  it("disables the Play button when canPlay is false", () => {
+    renderWithTooltip(<Toolbar {...props({ onPlay: vi.fn(), canPlay: false })} />)
+    expect(screen.getByRole("button", { name: /play from start/i })).toBeDisabled()
+  })
+
+  it("omits the Play button when no onPlay is given", () => {
+    renderWithTooltip(<Toolbar {...props()} />)
+    expect(screen.queryByRole("button", { name: /play from start/i })).not.toBeInTheDocument()
+  })
+
+  it("presenting mode hides editing controls and shows a static title", () => {
+    renderWithTooltip(<Toolbar {...props({ title: "Demo graph", presenting: true })} />)
+    // Static title text, not an editable input.
+    expect(screen.getByText("Demo graph")).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText("Untitled graph")).not.toBeInTheDocument()
+    // Editing/undo controls are gone; the theme toggle stays.
+    expect(screen.queryByRole("button", { name: /^undo$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /new graph/i })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /toggle theme/i })).toBeInTheDocument()
+  })
+})
