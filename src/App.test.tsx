@@ -314,3 +314,77 @@ describe("App", () => {
     await waitFor(() => expect(screen.queryByText("'feature' is never merged")).not.toBeInTheDocument())
   })
 })
+
+describe("App — playback", () => {
+  async function seedTwoCommits(user: ReturnType<typeof userEvent.setup>, canvas: HTMLElement) {
+    await user.click(screen.getByRole("button", { name: /create branch/i }))
+    const dialog = screen.getByRole("dialog")
+    await user.type(within(dialog).getByLabelText(/branch name/i), "feature")
+    await user.click(within(dialog).getByRole("button", { name: /^create$/i }))
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+  }
+
+  it("enters playback: shows the bar, reveals the first commit, hides editing chrome", async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+    await seedTwoCommits(user, canvas)
+    // The unmerged 'feature' branch shows a warning in the panel.
+    expect(await screen.findByText("'feature' is never merged")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: /play from start/i }))
+
+    expect(screen.getByText("1 / 2")).toBeInTheDocument()
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+    // Editing chrome + warnings panel are gone.
+    expect(screen.queryByRole("button", { name: /create branch/i })).not.toBeInTheDocument()
+    expect(screen.queryByText("'feature' is never merged")).not.toBeInTheDocument()
+  })
+
+  it("steps forward and backward through the commits", async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+    await seedTwoCommits(user, canvas)
+    await user.click(screen.getByRole("button", { name: /play from start/i }))
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+
+    await user.click(screen.getByRole("button", { name: /next commit/i }))
+    expect(screen.getByText("2 / 2")).toBeInTheDocument()
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+    expect(screen.getByRole("button", { name: /next commit/i })).toBeDisabled()
+
+    await user.click(screen.getByRole("button", { name: /previous commit/i }))
+    expect(screen.getByText("1 / 2")).toBeInTheDocument()
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+  })
+
+  it("exits playback and restores the editor", async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+    await seedTwoCommits(user, canvas)
+    await user.click(screen.getByRole("button", { name: /play from start/i }))
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+
+    await user.click(screen.getByRole("button", { name: /exit playback/i }))
+    expect(screen.getByRole("button", { name: /create branch/i })).toBeInTheDocument()
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+  })
+
+  it("advances with the arrow key and exits with Escape", async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const canvas = screen.getByTestId("git-graph-canvas")
+    await seedTwoCommits(user, canvas)
+    await user.click(screen.getByRole("button", { name: /play from start/i }))
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(1))
+
+    fireEvent.keyDown(document.body, { key: "ArrowRight" })
+    expect(screen.getByText("2 / 2")).toBeInTheDocument()
+    await waitFor(() => expect(canvas.querySelectorAll("circle").length).toBe(2))
+
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    expect(screen.getByRole("button", { name: /create branch/i })).toBeInTheDocument()
+  })
+})

@@ -10,6 +10,7 @@ import { MergeBranchDialog } from "@/components/dialogs/MergeBranchDialog"
 import { RenameBranchDialog } from "@/components/dialogs/RenameBranchDialog"
 import { GraphWarningsMenu } from "@/components/GraphWarningsMenu"
 import { GraphWarningsPanel } from "@/components/GraphWarningsPanel"
+import { PlaybackBar } from "@/components/PlaybackBar"
 import { Toast, type ToastState, type ToastVariant } from "@/components/Toast"
 import { Toolbar } from "@/components/Toolbar"
 import { ViewMenu } from "@/components/ViewMenu"
@@ -19,6 +20,7 @@ import { computeBranchColors } from "@/lib/palette"
 import { encodeGraphToHash } from "@/lib/shareUrl"
 import { applyTheme, getInitialTheme, type Theme } from "@/lib/theme"
 import { useIsMobile } from "@/lib/useIsMobile"
+import { usePlayback } from "@/lib/usePlayback"
 import { analyzeGraph, WARNING_TYPES, type WarningType } from "@/model/analysis"
 import {
   branchOfCommit,
@@ -103,6 +105,9 @@ export default function App() {
     () => applyBranchVisibility(model, hiddenBranches),
     [model, hiddenBranches],
   )
+  const playback = usePlayback(visibleModel.commits.length)
+  const { active: isPlaying, next: playNext, prev: playPrev, restart: playRestart, exit: playExit } =
+    playback
   const view = { branchColors, showNotes, showTags }
 
   const [toast, setToast] = useState<ToastState | null>(null)
@@ -186,6 +191,35 @@ export default function App() {
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      // Playback owns the keyboard while active (arrows / space / page keys / Home / Esc),
+      // and suspends the app's undo/redo shortcuts.
+      if (isPlaying) {
+        if (isEditingText(document.activeElement)) return
+        switch (e.key) {
+          case "ArrowRight":
+          case "PageDown":
+          case " ":
+            e.preventDefault()
+            playNext()
+            return
+          case "ArrowLeft":
+          case "PageUp":
+            e.preventDefault()
+            playPrev()
+            return
+          case "Home":
+            e.preventDefault()
+            playRestart()
+            return
+          case "Escape":
+            e.preventDefault()
+            playExit()
+            return
+          default:
+            return
+        }
+      }
+
       if (e.key === "Escape") {
         if (model.selectedCommitId && !isEditingText(document.activeElement)) {
           dispatch({ type: "DESELECT_COMMIT" })
@@ -207,7 +241,7 @@ export default function App() {
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [dispatch, model.selectedCommitId])
+  }, [dispatch, model.selectedCommitId, isPlaying, playNext, playPrev, playRestart, playExit])
 
   const deleteCount = selected
     ? deleteTarget === "branch"
@@ -231,6 +265,12 @@ export default function App() {
         onRedo={() => dispatch({ type: "REDO" })}
         onNewGraph={() => dispatch({ type: "NEW_GRAPH" })}
         onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+        onPlay={() => {
+          dispatch({ type: "DESELECT_COMMIT" })
+          playback.start()
+        }}
+        canPlay={visibleModel.commits.length > 0}
+        presenting={playback.active}
         onCopyShareLink={onCopyShareLink}
         onImportFile={onImportFile}
         onDownloadJson={onDownloadJson}
@@ -266,8 +306,9 @@ export default function App() {
             branchColors={branchColors}
             showNotes={showNotes}
             showTags={showTags}
-            flaggedCommits={flaggedCommits}
+            flaggedCommits={playback.active ? undefined : flaggedCommits}
             zoom={zoom}
+            revealUpTo={playback.active ? playback.step : undefined}
           />
         </div>
         <CanvasZoomControls
@@ -278,7 +319,7 @@ export default function App() {
           onZoomOut={zoomOut}
           onReset={resetZoom}
         />
-        {warningsEnabled && (
+        {warningsEnabled && !playback.active && (
           <GraphWarningsPanel
             warnings={activeWarnings}
             defaultCollapsed={isMobile}
@@ -287,27 +328,40 @@ export default function App() {
         )}
       </div>
 
-      <ActionBar
-        model={model}
-        selected={selected}
-        canMoveUp={selected ? canMove(model, selected.id, "up") : false}
-        canMoveDown={selected ? canMove(model, selected.id, "down") : false}
-        canMoveBranchLeft={selected ? canMoveBranch(model, selected.branch, "left") : false}
-        canMoveBranchRight={selected ? canMoveBranch(model, selected.branch, "right") : false}
-        onCreateBranch={() => setModal("createBranch")}
-        onAddCommit={() => setModal("addCommit")}
-        onMerge={() => setModal("merge")}
-        onEdit={() => setModal("edit")}
-        onMoveUp={() => dispatch({ type: "MOVE_COMMIT", direction: "up" })}
-        onMoveDown={() => dispatch({ type: "MOVE_COMMIT", direction: "down" })}
-        onDelete={() => setDeleteTarget("commit")}
-        onRenameBranch={() => setModal("rename")}
-        onChangeColor={() => setModal("color")}
-        onDeleteBranch={() => setDeleteTarget("branch")}
-        onDeselect={() => dispatch({ type: "DESELECT_COMMIT" })}
-        onMoveBranchLeft={() => dispatch({ type: "MOVE_BRANCH", direction: "left" })}
-        onMoveBranchRight={() => dispatch({ type: "MOVE_BRANCH", direction: "right" })}
-      />
+      {playback.active ? (
+        <PlaybackBar
+          step={playback.step}
+          total={playback.total}
+          canPrev={playback.canPrev}
+          canNext={playback.canNext}
+          onRestart={playback.restart}
+          onPrev={playback.prev}
+          onNext={playback.next}
+          onExit={playback.exit}
+        />
+      ) : (
+        <ActionBar
+          model={model}
+          selected={selected}
+          canMoveUp={selected ? canMove(model, selected.id, "up") : false}
+          canMoveDown={selected ? canMove(model, selected.id, "down") : false}
+          canMoveBranchLeft={selected ? canMoveBranch(model, selected.branch, "left") : false}
+          canMoveBranchRight={selected ? canMoveBranch(model, selected.branch, "right") : false}
+          onCreateBranch={() => setModal("createBranch")}
+          onAddCommit={() => setModal("addCommit")}
+          onMerge={() => setModal("merge")}
+          onEdit={() => setModal("edit")}
+          onMoveUp={() => dispatch({ type: "MOVE_COMMIT", direction: "up" })}
+          onMoveDown={() => dispatch({ type: "MOVE_COMMIT", direction: "down" })}
+          onDelete={() => setDeleteTarget("commit")}
+          onRenameBranch={() => setModal("rename")}
+          onChangeColor={() => setModal("color")}
+          onDeleteBranch={() => setDeleteTarget("branch")}
+          onDeselect={() => dispatch({ type: "DESELECT_COMMIT" })}
+          onMoveBranchLeft={() => dispatch({ type: "MOVE_BRANCH", direction: "left" })}
+          onMoveBranchRight={() => dispatch({ type: "MOVE_BRANCH", direction: "right" })}
+        />
+      )}
 
       {originCommit && (
         <CreateBranchDialog
