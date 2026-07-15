@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
+import { parseColor } from "@/lib/color"
 import type { BranchNode } from "@/model/types"
-import { branchColor, computeBranchColors } from "./palette"
+import { BRANCH_COLOR_PRESETS, branchColor, computeBranchColors } from "./palette"
 
 // Canonical tree: main → develop → feature/alpha, and main → feature/beta.
 const BRANCHES: BranchNode[] = [
@@ -108,5 +109,13 @@ describe("computeBranchColors", () => {
     expect(withOverride.get("feature/beta")).not.toBe(base.get("feature/beta"))
     const h = hueOf(withOverride.get("feature/beta")!)
     expect(h < 60 || h > 300).toBe(true)
+  })
+})
+
+describe("BRANCH_COLOR_PRESETS", () => {
+  it("offers 12 canonical, on-theme presets including the slate neutral", () => {
+    expect(BRANCH_COLOR_PRESETS).toHaveLength(12)
+    for (const c of BRANCH_COLOR_PRESETS) expect(parseColor(c)).toBe(c) // already canonical #rrggbb
+    expect(BRANCH_COLOR_PRESETS).toContain("#758295")
   })
 })

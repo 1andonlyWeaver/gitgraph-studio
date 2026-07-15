@@ -10,6 +10,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { isValidColor, parseColor } from "@/lib/color"
+import { BRANCH_COLOR_PRESETS } from "@/lib/palette"
+import { cn } from "@/lib/utils"
 
 interface Props {
   open: boolean
@@ -69,6 +71,29 @@ export function BranchColorDialog({
           <DialogHeader>
             <DialogTitle>Branch color — {branchName}</DialogTitle>
           </DialogHeader>
+
+          <div className="grid grid-cols-6 gap-1.5">
+            {BRANCH_COLOR_PRESETS.map((preset) => {
+              const isSelected = parsed === preset
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  aria-label={`Use ${preset}`}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setValue(preset)
+                    setError(null)
+                  }}
+                  className={cn(
+                    "h-7 rounded-md border",
+                    isSelected && "ring-2 ring-ring ring-offset-1 ring-offset-background",
+                  )}
+                  style={{ backgroundColor: preset }}
+                />
+              )
+            })}
+          </div>
 
           <div className="flex items-center gap-3">
             <input

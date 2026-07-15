@@ -144,3 +144,22 @@ export function computeBranchColors(branches: BranchNode[]): Map<string, string>
 export function branchColor(branches: BranchNode[], name: string): string {
   return computeBranchColors(branches).get(name) ?? hslToHex(SLATE.h, SLATE.s, SLATE.l)
 }
+
+/** Curated on-theme branch-color presets (a slate neutral + 11 hues), generated at
+ *  the app's own saturation/lightness profile so they read as part of the graph
+ *  rather than the native picker's bright primaries. */
+const PRESET_HSL: [number, number, number][] = [
+  [215, 13, 52],
+  [0, 58, 52],
+  [30, 58, 52],
+  [48, 58, 50],
+  [130, 50, 44],
+  [162, 55, 42],
+  [190, 55, 45],
+  [210, 58, 52],
+  [245, 48, 56],
+  [275, 50, 56],
+  [300, 45, 52],
+  [328, 52, 54],
+]
+export const BRANCH_COLOR_PRESETS: string[] = PRESET_HSL.map(([h, s, l]) => hslToHex(h, s, l))

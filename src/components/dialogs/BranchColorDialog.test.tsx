@@ -48,4 +48,21 @@ describe("BranchColorDialog", () => {
     setup({ currentColor: "#abcdef" })
     expect(screen.getByLabelText(/hex or rgb/i)).toHaveValue("#abcdef")
   })
+
+  it("fills the value from a preset swatch without applying immediately", async () => {
+    const onApply = setup()
+    await userEvent.click(screen.getByRole("button", { name: /use #cc3e3e/i }))
+    expect(screen.getByLabelText(/hex or rgb/i)).toHaveValue("#cc3e3e")
+    expect(onApply).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole("button", { name: /^apply$/i }))
+    expect(onApply).toHaveBeenCalledWith("#cc3e3e")
+  })
+
+  it("marks the preset matching the current value as pressed", () => {
+    setup({ currentColor: "#cc3e3e" })
+    expect(screen.getByRole("button", { name: /use #cc3e3e/i })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
+  })
 })
