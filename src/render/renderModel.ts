@@ -45,6 +45,11 @@ export interface RenderOptions {
   /** Precomputed name→color map; when provided, used instead of computing from
    *  model.branches, so a filtered subset keeps colors stable. */
   branchColors?: Map<string, string>
+  /** Playback reveal: draw only commits at row index < revealUpTo. Layout (and canvas
+   *  size) is still computed from the full model, so positions never shift. The last
+   *  revealed commit (row revealUpTo-1) gets the selection ring and a data-current flag.
+   *  Undefined draws every commit (normal behavior). */
+  revealUpTo?: number
 }
 
 /** Live-canvas colors: CSS variables the browser resolves at paint (keeps theme instant). */
@@ -103,6 +108,12 @@ export function renderModel(
   }
 
   const numRows = model.commits.length
+  // Playback reveal cutoff: draw rows [0, reveal). Defaults to everything.
+  const reveal = opts.revealUpTo ?? numRows
+  // The dot to ring: in reveal mode it's the current (last revealed) commit; otherwise
+  // the model's selected commit (unchanged behavior).
+  const ringId =
+    opts.revealUpTo !== undefined ? model.commits[reveal - 1]?.id : model.selectedCommitId
   // Reserved-through row per branch: its drawn lane end, extended to any merge that
   // consumes it (so a reused column stays clear of the outgoing merge diagonal); roots
   // are pinned to the full height so the trunk column is never reused.
@@ -175,8 +186,8 @@ export function renderModel(
   // Lifelines.
   for (const b of model.branches) {
     const fr = firstRow.get(b.name)
-    if (fr === undefined) continue
-    const lr = laneEnd.get(b.name)!
+    if (fr === undefined || fr >= reveal) continue
+    const lr = Math.min(laneEnd.get(b.name)!, reveal - 1)
     lanesG.appendChild(
       svgEl("path", {
         d: `M ${px(b.name, fr)} ${py(b.name, fr)} L ${px(b.name, lr)} ${py(b.name, lr)}`,
@@ -215,14 +226,16 @@ export function renderModel(
   // Branch forks: from the parent lane at the *previous row* to the branch's first commit.
   for (const b of model.branches) {
     if (!b.fromCommit || !rowOf.has(b.fromCommit) || !firstRow.has(b.name)) continue
-    const parent = commitById.get(b.fromCommit)!.branch
     const childFirst = firstRow.get(b.name)!
+    if (childFirst >= reveal) continue
+    const parent = commitById.get(b.fromCommit)!.branch
     lanesG.appendChild(connector(parent, Math.max(childFirst - 1, 0), b.name, childFirst, color(b.name)))
   }
   // Merges: from the origin branch's tip-at-merge-time into the merge commit.
   for (const c of model.commits) {
     if (c.kind !== "merge") continue
     const r = rowOf.get(c.id)!
+    if (r >= reveal) continue
     const originRows = branchRows.get(c.mergeFrom) ?? []
     let originTip = Math.max(r - 1, 0) // fallback; overwritten when the origin has commits above r
     for (const row of originRows) {
@@ -235,16 +248,24 @@ export function renderModel(
   // Dots + labels.
   for (const c of model.commits) {
     const r = rowOf.get(c.id)!
+    if (r >= reveal) continue
     const col = color(c.branch)
     const x = px(c.branch, r)
     const y = py(c.branch, r)
 
-    const dotAttrs: Record<string, string | number> = { cx: x, cy: y, r: DOT_R, fill: col }
-    if (c.id === model.selectedCommitId) {
+    const dotAttrs: Record<string, string | number> = {
+      cx: x,
+      cy: y,
+      r: DOT_R,
+      fill: col,
+      "data-commit-id": c.id,
+    }
+    if (c.id === ringId) {
       dotAttrs.stroke = SELECT_STROKE
       dotAttrs["stroke-width"] = SELECT_STROKE_WIDTH
     }
     const dot = svgEl("circle", dotAttrs)
+    if (opts.revealUpTo !== undefined && c.id === ringId) dot.setAttribute("data-current", "true")
     if (interactive) {
       dot.style.cursor = "pointer"
       dot.addEventListener("click", () => onSelect(c.id))

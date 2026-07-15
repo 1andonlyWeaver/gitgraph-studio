@@ -424,3 +424,76 @@ describe("renderModel export options", () => {
     expect(dot.getAttribute("fill")).toBe("#123456")
   })
 })
+
+import { SELECT_STROKE } from "@/lib/palette"
+
+describe("renderModel revealUpTo (playback)", () => {
+  // main(c1) · feature(c2, from c1) · main(c3) → 3 commits, rows 0..2
+  function threeCommitModel() {
+    let model = createBranch(createInitialModel(), {
+      branchName: "feature",
+      fromCommitId: "c1",
+      firstCommitMessage: "start",
+    })
+    model = addCommit(model, { branchName: "main", message: "second on main" })
+    return model
+  }
+
+  it("draws only the first N commits", () => {
+    const model = threeCommitModel()
+    const container = document.createElement("div")
+    renderModel(container, model, () => {}, undefined, { revealUpTo: 2 })
+    expect(container.querySelectorAll("circle").length).toBe(2)
+  })
+
+  it("rings the current (last revealed) commit", () => {
+    const model = threeCommitModel()
+    const container = document.createElement("div")
+    renderModel(container, model, () => {}, undefined, { revealUpTo: 2 })
+    const ringed = [...container.querySelectorAll("circle")].filter((c) => c.getAttribute("stroke"))
+    expect(ringed.length).toBe(1)
+    expect(ringed[0].getAttribute("stroke")).toBe(SELECT_STROKE)
+    // The ringed dot is also tagged as the current one (for auto-scroll).
+    expect(ringed[0].getAttribute("data-current")).toBe("true")
+  })
+
+  it("keeps canvas dimensions equal to a full render (locked positions)", () => {
+    const model = threeCommitModel()
+    const full = document.createElement("div")
+    const partial = document.createElement("div")
+    renderModel(full, model, () => {})
+    renderModel(partial, model, () => {}, undefined, { revealUpTo: 1 })
+    const a = full.querySelector("svg")!
+    const b = partial.querySelector("svg")!
+    expect(b.getAttribute("width")).toBe(a.getAttribute("width"))
+    expect(b.getAttribute("height")).toBe(a.getAttribute("height"))
+  })
+
+  it("hides a fork connector until the child's first commit is revealed", () => {
+    // main(c1, row0) · feature(c2, row1, forks from c1)
+    const model = createBranch(createInitialModel(), {
+      branchName: "feature",
+      fromCommitId: "c1",
+      firstCommitMessage: "start",
+    })
+    const cubics = (container: HTMLElement) =>
+      [...container.querySelectorAll("path")].filter((p) => (p.getAttribute("d") || "").includes(" C ")).length
+
+    const before = document.createElement("div")
+    renderModel(before, model, () => {}, undefined, { revealUpTo: 1 })
+    expect(before.querySelectorAll("circle").length).toBe(1)
+    expect(cubics(before)).toBe(0) // fork not drawn yet
+
+    const after = document.createElement("div")
+    renderModel(after, model, () => {}, undefined, { revealUpTo: 2 })
+    expect(after.querySelectorAll("circle").length).toBe(2)
+    expect(cubics(after)).toBeGreaterThanOrEqual(1) // fork appears with the child commit
+  })
+
+  it("draws all commits when revealUpTo is undefined (unchanged behavior)", () => {
+    const model = threeCommitModel()
+    const container = document.createElement("div")
+    renderModel(container, model, () => {})
+    expect(container.querySelectorAll("circle").length).toBe(3)
+  })
+})
